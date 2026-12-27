@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <!-- Lo scrive la build: flutter build web --base-href /quaderno/ -->
+  <base href="$FLUTTER_BASE_HREF">
+  <title>Quaderno</title>
+  <meta name="description" content="Spese, progetti di casa e scontrini.">
+  <!-- maximum-scale=1: se no iPhone ingrandisce la pagina quando si tocca un campo con il carattere sotto i 16 px,
+       e chiusa la tastiera la lascia ingrandita. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#141311">
+
+  <!-- iPhone, schermata Home. Manca apposta apple-mobile-web-app-status-bar-style: senza, la barra di stato è piena,
+       ha il colore della pagina e l'app comincia sotto. iOS legge queste righe e l'icona quando si aggiunge l'app
+       alla Home: se cambiano, va tolta e rimessa. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quaderno">
+  <link rel="apple-touch-icon" href="icone/apple-180.png">
+  <link rel="icon" type="image/png" href="icone/favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* L'app riempie il body, e il body sta dentro gli spazi sicuri: attorno alla tacca e alla barra Home resta solo lo
+       sfondo. Flutter all'avvio lo allargherebbe a tutta la finestra: per questo !important.
+       Lo sfondo va su tutti e due: iPhone prende dal body il colore della barra di stato. */
+    html, body { margin: 0; background: #141311; }
+    body {
+      position: fixed; overflow: hidden;
+      top: env(safe-area-inset-top) !important; right: env(safe-area-inset-right) !important;
+      bottom: env(safe-area-inset-bottom) !important; left: env(safe-area-inset-left) !important;
+    }
+
+    /* Quello che si vede finché Flutter non ha disegnato: il segno dell'icona e, se qualcosa va storto, una frase. */
+    #avvio {
+      position: fixed; inset: 0; z-index: 1; background: #141311; transition: opacity .2s;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+      padding: 24px; box-sizing: border-box; text-align: center; font: 17px/1.4 system-ui, sans-serif; color: #F1EEE9;
+    }
+    #avvio.via { opacity: 0; }
+    #avvio svg { width: 104px; flex: none; }
+    #avvio .segnalibro { animation: respiro 1.6s ease-in-out infinite alternate; }
+    @keyframes respiro { from { opacity: .35; } }
+    @media (prefers-reduced-motion: reduce) { #avvio .segnalibro { animation: none; } }
+    #avviso { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 320px; }
+    #avviso[hidden], #avviso button[hidden] { display: none; }
+    #avviso small { color: #A8A49C; overflow-wrap: anywhere; }
+    #avviso button { font: inherit; padding: 12px 24px; border: 0; border-radius: 12px; background: #F1EEE9; color: #141311; }
+  </style>
+</head>
+<body>
+  <div id="avvio">
+    <svg viewBox="246 166 532 692" fill="none" stroke="#F1EEE9" stroke-width="52" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path class="segnalibro" d="M590 192h100v286l-50-46-50 46z" fill="#8CA183" stroke="none"/>
+      <rect x="272" y="192" width="480" height="640" rx="64"/>
+      <path d="M404 192v640M512 610h130M512 716h72"/>
+    </svg>
+    <div id="avviso" role="alert" hidden>
+      <span></span>
+      <small></small>
+      <button onclick="location.reload()" hidden>Riprova</button>
+    </div>
+    <noscript>Quaderno ha bisogno di JavaScript: riaccendilo nelle impostazioni del browser e riapri la pagina.</noscript>
+  </div>
+
+  <script>
+    // Le scrive tool/costruisci.sh. «prova» vuol dire che la pagina arriva da «flutter run»: niente versioni.
+    var VERSIONE = 'prova', CODICE = './', MOTORE = 'canvaskit/';
+
+    // ——— L'avvio: il segno sparisce quando Flutter ha disegnato; se non ci arriva, si dice perché ———
+    (function () {
+      var avvio = document.getElementById('avvio'), avviso = document.getElementById('avviso');
+      function avvisa(frase, dettaglio, riprova) {
+        avviso.children[0].textContent = frase;
+        avviso.children[1].textContent = dettaglio;
+        avviso.children[2].hidden = !riprova;
+        avviso.hidden = false;
+      }
+      function guasto(e) {
+        var file = e.target && e.target.src, errore = e.reason || e.error || e.message;
+        if (!file && !errore) return;
+        var dettaglio = file ? 'Non è arrivato ' + file.split('/').pop() : String(errore).slice(0, 200);
+        // Un attimo di pazienza: un errore che non ferma l'app non deve far lampeggiare niente
+        setTimeout(function () { avvisa('Quaderno non si è aperto.', dettaglio, true); }, 1500);
+      }
+      window.addEventListener('error', guasto, true); // true: anche i file che non arrivano
+      window.addEventListener('unhandledrejection', guasto);
+      setTimeout(function () {
+        if (!avviso.hidden || document.hidden) return;
+        var conservata = navigator.serviceWorker && navigator.serviceWorker.controller;
+        if (conservata) avvisa('Ci sta mettendo più del solito.', '', true);
+        // Senza «Riprova»: ricaricare farebbe ricominciare da capo quello che sta arrivando
+        else avvisa('Ancora un attimo: la prima volta l’app va scaricata, e con una rete lenta serve un minuto.', '');
+      }, 10000);
+      window.addEventListener('flutter-first-frame', function () {
+        window.removeEventListener('error', guasto, true);
+        window.removeEventListener('unhandledrejection', guasto);
+        avvio.className = 'via';
+        setTimeout(function () { avvio.remove(); }, 250);
+      }, { once: true });
+    })();
+
+    // ——— iPhone e iPad: gli spazi sicuri e la tastiera ———
+    // Flutter 3.47.9 non sa niente della tacca e della barra Home: toglie il viewport della pagina per mettere il suo,
+    // senza viewport-fit=cover (e allora per iOS gli spazi sono zero), e si prende la misura della finestra intera.
+    // Qui il viewport torna quello della pagina, e a chi chiede le misure si risponde con quelle del body.
+    // Altrove non serve: gli spazi sono zero. Un iPad si presenta come un Mac con lo schermo da toccare: la stessa
+    // regola di Flutter.
+    (function () {
+      if (!/iPhone|iPad|iPod/.test(navigator.platform) && !(/^Mac/.test(navigator.platform) && navigator.maxTouchPoints > 2)) return;
+      var pagina = document.documentElement, corpo = document.body, vista = window.visualViewport;
+      var viewport = document.querySelector('meta[name="viewport"]').content;
+      new MutationObserver(function () {
+        var meta = document.querySelector('meta[name="viewport"]');
+        if (meta && meta.content !== viewport) meta.content = viewport;
+      }).observe(document.head, { childList: true });
+
+      function misura(cosa, nome, quanto) { Object.defineProperty(cosa, nome, { configurable: true, get: quanto }); }
+      misura(pagina, 'clientWidth', function () { return corpo.clientWidth; });
+      misura(pagina, 'clientHeight', function () { return corpo.clientHeight; });
+      // Con la tastiera aperta: quanto del body resta scoperto
+      var altezza = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height').get;
+      misura(vista, 'height', function () {
+        var fondo = corpo.getBoundingClientRect().bottom;
+        return corpo.clientHeight - Math.max(0, fondo - vista.offsetTop - altezza.call(vista));
+      });
+      // Gli spazi possono cambiare senza che cambi la finestra: Flutter va avvisato, lui ascolta solo quella
+      new ResizeObserver(function () { vista.dispatchEvent(new Event('resize')); }).observe(corpo);
+
+      // Per far posto alla tastiera iOS può spostare la pagina, e quando si chiude lasciarla spostata. Qui non scorre
+      // niente: chiusa la tastiera, la pagina torna al suo posto.
+      function aPosto() {
+        if (!/INPUT|TEXTAREA/.test(document.activeElement.tagName) && (vista.offsetTop || window.scrollY)) window.scrollTo(0, 0);
+      }
+      vista.addEventListener('resize', aPosto);
+      vista.addEventListener('scroll', aPosto);
+      document.addEventListener('focusout', function () { setTimeout(aPosto, 400); });
+    })();
+  </script>
+
+  <script>
+{{flutter_js}}
+{{flutter_build_config}}
+    _flutter.loader.load({
+      config: {
+        entrypointBaseUrl: CODICE,
+        assetBase: CODICE,
+        canvasKitBaseUrl: MOTORE,
+        // Un motore solo per tutti i browser: è quello che va bene anche a iPhone, e si conserva una volta
+        canvasKitVariant: 'full',
+        // Per un carattere che manca (le emoji) Flutter andrebbe a prenderlo da Google. Questa cartella non esiste:
+        // al suo posto si vede un rettangolo vuoto, e fuori non si chiede niente
+        fontFallbackBaseUrl: 'caratteri/',
+      },
+    });
+  </script>
+
+  <script>
+    // ——— Le versioni nuove ———
+    // sw.js conserva l'app nel telefono, scarica quelle nuove e le dà a chi apre l'app da lì in poi. Una pagina già
+    // aperta invece deve ricaricarsi: qui si sceglie quando. Solo se nessuno la sta usando (nascosta da più di un
+    // minuto, appena tornata dopo un'assenza così lunga, o non ancora disegnata), e mai con qualcosa di scritto e non
+    // salvato.
+    (function () {
+      var sw = navigator.serviceWorker;
+      if (VERSIONE === 'prova' || !sw) return;
+      var MINUTO = 60000;
+      var superata = false, libera = true, controllata = 0, nascosta = Date.now();
+
+      function cambia() { if (superata && libera && !window.quadernoOccupato) location.reload(); }
+      function controlla() {
+        controllata = Date.now();
+        sw.register('sw.js')
+          .then(function (r) { return r.update(); })
+          .catch(function () {}); // senza rete, o a Raspberry fermo: la prossima volta
+      }
+      // La pagina dice la sua versione a sw.js, che risponde se in servizio ce n'è un'altra. Lo dice anche da sé, a
+      // tutte le pagine aperte, quando quella in servizio cambia.
+      function saluta() { if (sw.controller) sw.controller.postMessage(VERSIONE); }
+      sw.addEventListener('message', function (e) { if (e.data !== VERSIONE) { superata = true; cambia(); } });
+
+      if (sw.controller) controlla();
+
+      window.addEventListener('flutter-first-frame', function () {
+        libera = false;
+        saluta();
+        if (!controllata) controlla(); // prima visita: l'app si conserva adesso, per non rubare la rete all'avvio
+        // Che il telefono, a corto di spazio, non butti via l'app e le spese ancora da inviare
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      }, { once: true });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { nascosta = Date.now(); return; }
+        libera = Date.now() - nascosta > MINUTO;
+        if (!libera) return;
+        cambia();
+        saluta();
+        controlla();
+        setTimeout(function () { libera = false; }, 3000);
+      });
+      ['pointerdown', 'keydown'].forEach(function (e) { window.addEventListener(e, function () { libera = false; }, true); });
+
+      setInterval(function () {
+        if (document.hidden && Date.now() - nascosta > MINUTO) libera = true;
+        if (Date.now() - controllata > 60 * MINUTO) controlla();
+        cambia();
+      }, MINUTO);
+    })();
+  </script>
+</body>
+</html>

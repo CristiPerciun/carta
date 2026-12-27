@@ -1,1 +1,68 @@
-# carta
+# Quaderno, l'app
+
+L'app di **Quaderno**: spese, progetti di casa e scontrini. È un'app web in Flutter: si apre da https://<dominio>/quaderno/, si aggiunge alla schermata Home dell'iPhone e si usa anche dal PC. La serve il Raspberry, ma dopo la prima apertura sta nel telefono: si apre subito, anche senza rete o a Raspberry spento.
+
+Qui c'è solo l'app. Il servizio che tiene i dati è `quaderno-sv`, nel repository privato `sv_home`: i due repository vanno tenuti uno accanto all'altro.
+
+```
+WorkSpace/
+├─ carta/                   questa app
+└─ sv_home/quaderno-sv/     il servizio: API.md è il contratto tra i due
+```
+
+## Cartelle
+
+```
+carta/
+├─ lib/               una cartella per argomento: spese, mese, progetti, accesso, profilo; comune/ è di tutti
+├─ test/
+├─ assets/fonts/      i caratteri, dentro l'app: senza rete devono esserci
+├─ web/
+│  ├─ index.html      la pagina attorno all'app: avvio, spazi dell'iPhone, quando passare a una versione nuova
+│  ├─ sw.js           conserva l'app nel telefono e scarica le versioni nuove
+│  └─ icone/          fatte da tool/icona.svg
+└─ tool/
+   ├─ costruisci.sh   compila e prepara la versione per il Raspberry
+   ├─ prova.mjs       controlla la versione appena costruita, in un Edge senza finestre
+   ├─ icone.sh        rifà le icone
+   └─ icona.svg       il disegno, per ora provvisorio
+```
+
+## Provarla sul PC
+
+In Git Bash, da questa cartella:
+
+```bash
+bash tool/costruisci.sh
+../sv_home/quaderno-sv/.venv/Scripts/python ../sv_home/quaderno-sv/tools/dev_server.py
+```
+
+Poi apri http://127.0.0.1:8768/quaderno/. Con `flutter run -d chrome` l'app si apre senza la parte che la conserva nel telefono.
+
+## Costruire una versione
+
+`bash tool/costruisci.sh` compila, lascia il risultato in `build/web` e lo copia in `../sv_home/quaderno-sv/app`, che va nel repository `sv_home`: il Raspberry serve quella cartella. Se manca qualcosa si ferma e dice che cosa, senza toccare la versione di prima.
+
+Poi `node tool/prova.mjs` la apre in Edge e controlla che parta, che stia dentro gli spazi dell'iPhone, che non chieda niente fuori e che si riapra a server spento. **Va fatto sempre dopo un aggiornamento di Flutter**: la pagina corregge due abitudini della 3.47.9 (i commenti in `web/index.html` dicono quali), e un'altra versione potrebbe averne di diverse.
+
+## Senza rete e aggiornamenti
+
+- **La prima apertura** scarica tutto: circa 12 MB, 5,6 con la compressione di nginx. Appena l'app si vede, `sw.js` la mette in un deposito del telefono. L'app aggiunta alla Home dell'iPhone ha un deposito suo: la prima volta va aperta da lì con la rete.
+- **Le altre volte** l'app arriva dal deposito. Al server vanno solo le chiamate a `/quaderno/api` e a `/casa/api`, che `sw.js` non tocca, e il controllo delle versioni: a ogni apertura, al ritorno dopo più di un minuto e ogni ora.
+- **Una versione nuova** si scarica in sottofondo, solo i file cambiati, e ogni file si confronta con la sua impronta. Entra in servizio quando ci sono tutti. Se lo scaricamento si interrompe resta quella di prima, e la volta dopo si riprende da dov'era.
+- **La si vede** alla prossima apertura. Se l'app è rimasta aperta, la pagina si ricarica da sola quando è nascosta da più di un minuto o è appena tornata dopo un'assenza così. Mai con qualcosa di scritto e non salvato: lo dice `segnaOccupato` in `lib/comune/eventi.dart`.
+- **Due versioni non si mescolano.** I file stanno in cartelle con l'impronta nel nome (`codice-…`, `motore-…`), quindi un indirizzo non cambia mai contenuto. Il deposito vecchio si toglie quando nessuna pagina lo usa più.
+
+Il server deve servire la cartella così com'è, con `Cache-Control: no-cache`, `ETag` e i tipi giusti: senza `text/javascript` e `application/wasm` l'app non parte.
+
+## Niente richieste fuori
+
+Il motore di disegno e i caratteri vengono dal Raspberry. Per i caratteri che mancano, in pratica le emoji, Flutter andrebbe a prenderli da Google: qui è spento, e al loro posto si vede un rettangolo vuoto. Il testo si salva comunque giusto.
+
+## Le icone
+
+Cambiato `tool/icona.svg`, si rifanno con `bash tool/icone.sh`. Il segno è disegnato anche in `web/index.html`, per l'avvio. Su iPhone l'icona si legge quando si aggiunge l'app alla Home: per vedere quella nuova l'app va tolta e rimessa, e con lei se ne va dal telefono quello che non è ancora stato inviato.
+
+## Licenze
+
+Icone e caratteri hanno le loro: sono in [LICENZE.md](LICENZE.md).
