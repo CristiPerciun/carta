@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../comune/icone.dart';
 import '../comune/parti.dart';
+import '../comune/rete.dart';
 import '../comune/tema.dart';
+import 'password_salvata.dart';
 import 'sessione.dart';
 
 /// Si entra con l'account di Casa. Quando va bene non fa altro: è la porta dell'app (app.dart) che riporta
@@ -18,21 +20,63 @@ class AccessoPage extends ConsumerStatefulWidget {
 
 class _AccessoPageState extends ConsumerState<AccessoPage> {
   final _email = TextEditingController(), _password = TextEditingController();
-  final _suPassword = FocusNode();
+  final _suEmail = FocusNode(), _suPassword = FocusNode();
   bool _mostra = false, _entro = false;
   String? _errore;
+
+  /// La casella «Salva la password», e quella salvata qui l'altra volta, se c'è.
+  bool _salva = false;
+  Credenziali? _salvata;
+
+  late final _ricordo = ref.read(passwordSalvataProvider);
+
+  /// Vero se entrando si usa quella salvata: finché non se ne scrive un'altra, e l'account è quello.
+  bool get _usaSalvata =>
+      _password.text.isEmpty && _salvata != null && _email.text.trim().toLowerCase() == _salvata!.email.toLowerCase();
+
+  @override
+  void initState() {
+    super.initState();
+    _ritrova();
+  }
+
+  Future<void> _ritrova() async {
+    final salvata = await _ricordo.leggi();
+    if (!mounted) return;
+    // Senza niente di salvato si comincia a scrivere; se no basta toccare «Entra», e la tastiera darebbe solo fastidio
+    if (salvata == null) return _suEmail.requestFocus();
+    setState(() {
+      _salvata = salvata;
+      _salva = true;
+      if (_email.text.isEmpty) _email.text = salvata.email;
+    });
+  }
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _suEmail.dispose();
     _suPassword.dispose();
     super.dispose();
   }
 
+  /// Togliendo la spunta quella salvata sparisce subito, senza dover entrare.
+  void _spunta() {
+    setState(() {
+      _salva = !_salva;
+      if (!_salva && _salvata != null) {
+        _salvata = null;
+        _ricordo.dimentica().ignore();
+      }
+    });
+  }
+
   Future<void> _entra() async {
     if (_entro) return;
-    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+    final email = _email.text.trim(), usaSalvata = _usaSalvata, salva = _salva;
+    final password = usaSalvata ? _salvata!.password : _password.text;
+    if (email.isEmpty || password.isEmpty) {
       setState(() => _errore = "Servono l'email e la password.");
       return;
     }
@@ -40,12 +84,27 @@ class _AccessoPageState extends ConsumerState<AccessoPage> {
       _entro = true;
       _errore = null;
     });
+    final messaggero = ScaffoldMessenger.of(context);
     try {
-      await ref.read(sessioneProvider.notifier).entra(_email.text, _password.text);
-      // Solo adesso: il browser propone di ricordare la password, e deve essere quella giusta
-      TextInput.finishAutofillContext();
+      await ref.read(sessioneProvider.notifier).entra(email, password);
+      // Solo adesso: anche il browser propone di ricordare la password, e deve essere quella giusta
+      TextInput.finishAutofillContext(shouldSave: !usaSalvata);
+      try {
+        await (salva ? _ricordo.salva(email, password) : _ricordo.dimentica());
+      } catch (_) {
+        if (salva) avvisa(messaggero, 'Non sono riuscito a salvare la password su questo dispositivo');
+      }
     } catch (e) {
-      if (mounted) setState(() => _errore = fraseErrore(e));
+      if (!mounted) return;
+      final cambiata = usaSalvata && e is ErroreRete && e.tipo == TipoErrore.sessione;
+      setState(() {
+        _errore = cambiata ? 'La password salvata non è più quella giusta: scrivi quella nuova.' : fraseErrore(e);
+        if (cambiata) _salvata = null;
+      });
+      if (cambiata) {
+        _ricordo.dimentica().ignore();
+        _suPassword.requestFocus();
+      }
     } finally {
       if (mounted) setState(() => _entro = false);
     }
@@ -76,7 +135,8 @@ class _AccessoPageState extends ConsumerState<AccessoPage> {
                       etichetta: 'Email',
                       campo: TextField(
                         controller: _email,
-                        autofocus: true,
+                        focusNode: _suEmail,
+                        onChanged: _salvata == null ? null : (_) => setState(() {}),
                         style: Stile.testo(16),
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
@@ -92,17 +152,49 @@ class _AccessoPageState extends ConsumerState<AccessoPage> {
                       campo: TextField(
                         controller: _password,
                         focusNode: _suPassword,
+                        onChanged: _salvata == null ? null : (_) => setState(() {}),
                         obscureText: !_mostra,
                         style: Stile.testo(16),
                         textInputAction: TextInputAction.done,
                         autofillHints: const [AutofillHints.password],
                         onSubmitted: (_) => _entra(),
                         decoration: InputDecoration(
+                          hintText: _usaSalvata ? 'Quella salvata' : null,
                           suffixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                          suffixIcon: PulsanteIcona(
-                            _mostra ? Icone.nascondi : Icone.mostra,
-                            etichetta: _mostra ? 'Nascondi la password' : 'Mostra la password',
-                            onTap: () => setState(() => _mostra = !_mostra),
+                          // Quella salvata si può usare, non leggere: il telefono può averlo in mano un altro
+                          suffixIcon: _usaSalvata
+                              ? null
+                              : PulsanteIcona(
+                                  _mostra ? Icone.nascondi : Icone.mostra,
+                                  etichetta: _mostra ? 'Nascondi la password' : 'Mostra la password',
+                                  onTap: () => setState(() => _mostra = !_mostra),
+                                ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Semantics(
+                      container: true,
+                      checked: _salva,
+                      label: 'Salva la password su questo dispositivo',
+                      excludeSemantics: true,
+                      onTap: _spunta,
+                      child: InkWell(
+                        onTap: _spunta,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          child: Row(
+                            children: [
+                              Casella(piena: _salva),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Salva la password su questo dispositivo',
+                                  style: Stile.testo(14, colore: Sistem.forte),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

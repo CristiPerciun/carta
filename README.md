@@ -63,6 +63,10 @@ Il server deve servire la cartella così com'è, con `Cache-Control: no-cache`, 
 
 Mese, progetti e ricorrenti mostrano gli ultimi dati visti, e lo dicono. Gli scontrini che si possono ancora rendere si riaprono anche in un negozio dove non c'è campo, con la scheda per la cassa. Tutto il resto vuole il server: se non risponde l'app lo dice, e quello che è scritto resta sulla pagina.
 
+## L'accesso
+
+L'accesso dura un anno, sul dispositivo e nel browser dove si è entrati: Safari, Chrome e l'app sulla schermata Home hanno memorie separate. Con «Salva la password» la password resta su quel dispositivo cifrata con AES-GCM, e la chiave la custodisce il browser senza darla a nessuno (`lib/accesso/cassaforte_web.dart`). Si usa per rientrare, ma non si può leggere.
+
 ## Gli avvisi
 
 Si accendono dal Profilo. Su iPhone arrivano solo all'app aggiunta alla Home, da iOS 16.4 in poi. Li manda il servizio, cifrati per quel telefono; `web/sw.js` li mostra, e toccandoli apre la pagina giusta. `lib/avvisi/` ricontrolla l'iscrizione a ogni avvio, perché il browser la può cambiare quando vuole.

@@ -527,7 +527,7 @@ class _Articolo extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Row(
         children: [
-          if (rendendo) ...[_Casella(piena: scelto, spenta: a.restano == 0), const SizedBox(width: 12)],
+          if (rendendo) ...[Casella(piena: scelto, spenta: a.restano == 0), const SizedBox(width: 12)],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,28 +582,6 @@ class _Articolo extends StatelessWidget {
       ],
     );
   }
-}
-
-class _Casella extends StatelessWidget {
-  const _Casella({required this.piena, required this.spenta});
-
-  final bool piena, spenta;
-
-  @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: spenta ? .35 : 1,
-    child: AnimatedContainer(
-      duration: durata(context, Sistem.rapida),
-      width: 22,
-      height: 22,
-      decoration: BoxDecoration(
-        color: piena ? Sistem.azione : Colors.transparent,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: Sistem.tenue, width: 1.5),
-      ),
-      child: piena ? const Center(child: Icona(Icone.fatto, lato: 16, colore: Sistem.suAzione)) : null,
-    ),
-  );
 }
 
 // ---------------------------------------------------------------------- i rimborsi

@@ -645,6 +645,29 @@ Future<bool> chiedi(
     ) ??
     false;
 
+/// Il quadratino con la spunta.
+class Casella extends StatelessWidget {
+  const Casella({super.key, required this.piena, this.spenta = false});
+
+  final bool piena, spenta;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: spenta ? .35 : 1,
+    child: AnimatedContainer(
+      duration: durata(context, Sistem.rapida),
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        color: piena ? Sistem.azione : Colors.transparent,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: Sistem.tenue, width: 1.5),
+      ),
+      child: piena ? const Center(child: Icona(Icone.fatto, lato: 16, colore: Sistem.suAzione)) : null,
+    ),
+  );
+}
+
 /// Una frase in basso che se ne va da sola. [messaggero] si prende prima di cambiare pagina.
 void avvisa(ScaffoldMessengerState messaggero, String frase, {String? azione, VoidCallback? onAzione}) {
   final largo = MediaQuery.sizeOf(messaggero.context).width;

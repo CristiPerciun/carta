@@ -131,7 +131,7 @@ class FintaSessione extends SessioneNotifier {
   final Future<Sessione?> iniziale;
 
   /// L'errore con cui risponde a chi prova a entrare.
-  final Object? rifiuto;
+  Object? rifiuto;
   final provati = <(String, String)>[];
 
   @override
