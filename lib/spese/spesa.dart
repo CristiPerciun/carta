@@ -1,5 +1,5 @@
 // Le cose che il server tiene e l'app mostra: spese, categorie, abitudini. I nomi dei campi sono quelli di
-// quaderno-sv/API.md, nel repository sv_home.
+// carta-sv/API.md, nel repository sv_home.
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';

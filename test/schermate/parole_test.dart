@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/comune/parole.dart';
+import 'package:carta/comune/parole.dart';
 
 import 'attrezzi.dart' show oggi;
 

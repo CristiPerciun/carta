@@ -2,9 +2,9 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <!-- Lo scrive la build: flutter build web --base-href /quaderno/ -->
+  <!-- Lo scrive la build: flutter build web --base-href /carta/ -->
   <base href="$FLUTTER_BASE_HREF">
-  <title>Quaderno</title>
+  <title>Carta</title>
   <meta name="description" content="Spese, progetti di casa e scontrini.">
   <!-- maximum-scale=1: se no iPhone ingrandisce la pagina quando si tocca un campo con il carattere sotto i 16 px,
        e chiusa la tastiera la lascia ingrandita. -->
@@ -17,7 +17,7 @@
        alla Home: se cambiano, va tolta e rimessa. -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Quaderno">
+  <meta name="apple-mobile-web-app-title" content="Carta">
   <link rel="apple-touch-icon" href="icone/apple-180.png">
   <link rel="icon" type="image/png" href="icone/favicon.png">
   <link rel="manifest" href="manifest.json">
@@ -62,7 +62,7 @@
       <small></small>
       <button onclick="location.reload()" hidden>Riprova</button>
     </div>
-    <noscript>Quaderno ha bisogno di JavaScript: riaccendilo nelle impostazioni del browser e riapri la pagina.</noscript>
+    <noscript>Carta ha bisogno di JavaScript: riaccendilo nelle impostazioni del browser e riapri la pagina.</noscript>
   </div>
 
   <script>
@@ -83,7 +83,7 @@
         if (!file && !errore) return;
         var dettaglio = file ? 'Non è arrivato ' + file.split('/').pop() : String(errore).slice(0, 200);
         // Un attimo di pazienza: un errore che non ferma l'app non deve far lampeggiare niente
-        setTimeout(function () { avvisa('Quaderno non si è aperto.', dettaglio, true); }, 1500);
+        setTimeout(function () { avvisa('Carta non si è aperta.', dettaglio, true); }, 1500);
       }
       window.addEventListener('error', guasto, true); // true: anche i file che non arrivano
       window.addEventListener('unhandledrejection', guasto);
@@ -169,7 +169,7 @@
       var MINUTO = 60000;
       var superata = false, libera = true, controllata = 0, nascosta = Date.now();
 
-      function cambia() { if (superata && libera && !window.quadernoOccupato) location.reload(); }
+      function cambia() { if (superata && libera && !window.cartaOccupata) location.reload(); }
       function controlla() {
         controllata = Date.now();
         sw.register('sw.js')

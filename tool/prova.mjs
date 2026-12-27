@@ -20,7 +20,7 @@ const verifica = (vero, cosa, extra = '') => { falliti += !vero; console.log(`${
 // Un server come quello vero: ogni file si ricontrolla con l'ETag. Le chiamate all'app rispondono che il servizio è fermo.
 let byte = 0;
 const server = http.createServer((q, r) => {
-  const nome = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/quaderno\//, '') || 'index.html';
+  const nome = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/carta\//, '') || 'index.html';
   const file = join(cartella, nome);
   if (nome.startsWith('/') || nome.startsWith('api') || !existsSync(file) || statSync(file).isDirectory()) return r.writeHead(nome.startsWith('api') ? 503 : 404).end();
   const corpo = readFileSync(file), ETag = `"${createHash('md5').update(corpo).digest('hex')}"`;
@@ -30,9 +30,9 @@ const server = http.createServer((q, r) => {
   r.writeHead(200, testa).end(corpo);
 });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-const indirizzo = `http://localhost:${server.address().port}/quaderno/`;
+const indirizzo = `http://localhost:${server.address().port}/carta/`;
 
-const profilo = mkdtempSync(join(tmpdir(), 'quaderno-prova-'));
+const profilo = mkdtempSync(join(tmpdir(), 'carta-prova-'));
 const browser = spawn(edge, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profilo}`, '--no-first-run', '--no-proxy-server',
   '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1', 'about:blank'], { stdio: 'ignore' });
 const porta = join(profilo, 'DevToolsActivePort');

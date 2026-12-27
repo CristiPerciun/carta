@@ -49,7 +49,7 @@ class SessioneNotifier extends AsyncNotifier<Sessione?> {
     );
     try {
       // Che qui l'account non abbia un profilo si scopre adesso, e non alla prima spesa
-      await rete.chiama('GET', '/quaderno/api/avvio', token: sessione.token);
+      await rete.chiama('GET', '/carta/api/avvio', token: sessione.token);
     } on ErroreRete {
       _lasciaCasa(sessione.token); // un accesso che non serve a nessuno non resta aperto
       rethrow;
@@ -100,9 +100,9 @@ class SessioneNotifier extends AsyncNotifier<Sessione?> {
 
 final sessioneProvider = AsyncNotifierProvider<SessioneNotifier, Sessione?>(SessioneNotifier.new);
 
-/// Le chiamate a Quaderno con l'accesso di chi è entrato. Un 401, da qualunque chiamata arrivi, chiude la sessione.
-class ApiQuaderno {
-  const ApiQuaderno(this._rete, this._sessione, this._scaduta);
+/// Le chiamate a Carta con l'accesso di chi è entrato. Un 401, da qualunque chiamata arrivi, chiude la sessione.
+class ApiCarta {
+  const ApiCarta(this._rete, this._sessione, this._scaduta);
 
   final Rete _rete;
   final Sessione _sessione;
@@ -112,7 +112,7 @@ class ApiQuaderno {
 
   Future<Map<String, dynamic>> chiama(String metodo, String percorso, [Map<String, dynamic>? corpo]) async {
     try {
-      return await _rete.chiama(metodo, '/quaderno/api$percorso', token: _sessione.token, corpo: corpo);
+      return await _rete.chiama(metodo, '/carta/api$percorso', token: _sessione.token, corpo: corpo);
     } on ErroreRete catch (e) {
       if (e.tipo == TipoErrore.sessione) _scaduta(_sessione.token);
       rethrow;
@@ -121,8 +121,8 @@ class ApiQuaderno {
 }
 
 /// Null finché non è entrato nessuno. Cambia a ogni accesso, e con lui tutto quello che ne dipende.
-final apiProvider = Provider<ApiQuaderno?>((ref) {
+final apiProvider = Provider<ApiCarta?>((ref) {
   final sessione = ref.watch(sessioneProvider.select((s) => s.value));
   if (sessione == null) return null;
-  return ApiQuaderno(ref.watch(reteProvider), sessione, ref.read(sessioneProvider.notifier).scaduta);
+  return ApiCarta(ref.watch(reteProvider), sessione, ref.read(sessioneProvider.notifier).scaduta);
 });

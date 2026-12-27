@@ -1,4 +1,4 @@
-// Un'app con dati inventati: ogni provano sostituisce quello che gli serve. Con QUADERNO_FOTO=cartella le prove
+// Un'app con dati inventati: ogni provano sostituisce quello che gli serve. Con CARTA_FOTO=cartella le prove
 // lasciano lì una foto di quello che hanno visto.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -10,17 +10,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quaderno_app/accesso/sessione.dart';
-import 'package:quaderno_app/app.dart';
-import 'package:quaderno_app/comune/giorno.dart';
-import 'package:quaderno_app/comune/oggi.dart';
-import 'package:quaderno_app/mese/attesa.dart';
-import 'package:quaderno_app/mese/mese.dart';
-import 'package:quaderno_app/profilo/stato_server.dart';
-import 'package:quaderno_app/progetti/progetto.dart';
-import 'package:quaderno_app/spese/avvio.dart';
-import 'package:quaderno_app/spese/coda.dart';
-import 'package:quaderno_app/spese/spesa.dart';
+import 'package:carta/accesso/sessione.dart';
+import 'package:carta/app.dart';
+import 'package:carta/comune/giorno.dart';
+import 'package:carta/comune/oggi.dart';
+import 'package:carta/mese/attesa.dart';
+import 'package:carta/mese/mese.dart';
+import 'package:carta/profilo/stato_server.dart';
+import 'package:carta/progetti/progetto.dart';
+import 'package:carta/spese/avvio.dart';
+import 'package:carta/spese/coda.dart';
+import 'package:carta/spese/spesa.dart';
 
 /// Il giorno dei disegni.
 final oggi = DateTime(2027, 1, 16);
@@ -339,7 +339,7 @@ Future<void> tocca(WidgetTester tester, Finder che) async {
 
 /// Una foto di tutto lo schermo, se qualcuno la vuole.
 Future<void> foto(WidgetTester tester, String nome) async {
-  final cartella = Platform.environment['QUADERNO_FOTO'];
+  final cartella = Platform.environment['CARTA_FOTO'];
   if (cartella == null) return;
   var pezzo = tester.renderObject(find.byType(App));
   while (!pezzo.isRepaintBoundary) {

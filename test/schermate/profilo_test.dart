@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/accesso/accesso_page.dart';
-import 'package:quaderno_app/comune/rete.dart';
-import 'package:quaderno_app/profilo/profilo_sheet.dart';
-import 'package:quaderno_app/profilo/stato_server.dart';
-import 'package:quaderno_app/spese/coda.dart';
+import 'package:carta/accesso/accesso_page.dart';
+import 'package:carta/comune/rete.dart';
+import 'package:carta/profilo/profilo_sheet.dart';
+import 'package:carta/profilo/stato_server.dart';
+import 'package:carta/spese/coda.dart';
 
 import 'attrezzi.dart';
 

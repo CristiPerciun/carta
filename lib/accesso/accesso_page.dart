@@ -68,7 +68,7 @@ class _AccessoPageState extends ConsumerState<AccessoPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Semantics(header: true, child: Text('Quaderno', style: Stile.titolo(28))),
+                    Semantics(header: true, child: Text('Carta', style: Stile.titolo(28))),
                     const SizedBox(height: 4),
                     Text("Entra con l'account di Casa.", style: Stile.testo(14, colore: Sistem.tenue)),
                     const SizedBox(height: 28),

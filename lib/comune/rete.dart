@@ -45,7 +45,7 @@ final clientProvider = Provider<http.Client>((ref) {
 
 final reteProvider = Provider<Rete>((ref) => Rete(ref.watch(clientProvider)));
 
-/// Le chiamate al Raspberry, in JSON, sullo stesso indirizzo della pagina: `/quaderno/api/…` e `/casa/api/…`.
+/// Le chiamate al Raspberry, in JSON, sullo stesso indirizzo della pagina: `/carta/api/…` e `/casa/api/…`.
 class Rete {
   const Rete(this._client);
 
@@ -82,7 +82,7 @@ class Rete {
     try {
       json = jsonDecode(utf8.decode(risposta.bodyBytes));
     } on FormatException {
-      // non è JSON: al posto di Quaderno ha risposto qualcos'altro, per esempio nginx
+      // non è JSON: al posto di Carta ha risposto qualcos'altro, per esempio nginx
     }
     final codice = risposta.statusCode;
     if (codice >= 200 && codice < 300) return json is Map<String, dynamic> ? json : throw _nonCapita;
@@ -112,7 +112,7 @@ class Rete {
   static const _frasi = {
     TipoErrore.guasto: 'Il Raspberry ha un problema. Riprova tra poco.',
     TipoErrore.sessione: "L'accesso è scaduto: entra di nuovo.",
-    TipoErrore.nonAmmesso: 'Questo account non ha un profilo in Quaderno.',
+    TipoErrore.nonAmmesso: 'Questo account non ha un profilo in Carta.',
     TipoErrore.rifiutata: 'Il Raspberry non ha accettato la richiesta.',
   };
 }

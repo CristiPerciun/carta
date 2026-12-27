@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/accesso/accesso_page.dart';
-import 'package:quaderno_app/accesso/sessione.dart';
-import 'package:quaderno_app/comune/rete.dart';
-import 'package:quaderno_app/mese/mese_page.dart';
-import 'package:quaderno_app/spese/correggi_page.dart';
-import 'package:quaderno_app/spese/elenco_page.dart';
+import 'package:carta/accesso/accesso_page.dart';
+import 'package:carta/accesso/sessione.dart';
+import 'package:carta/comune/rete.dart';
+import 'package:carta/mese/mese_page.dart';
+import 'package:carta/spese/correggi_page.dart';
+import 'package:carta/spese/elenco_page.dart';
 
 import 'attrezzi.dart';
 

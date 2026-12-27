@@ -10,7 +10,7 @@ Deposito apriDeposito() => DepositoWeb();
 
 /// IndexedDB, con un solo scaffale di testi.
 class DepositoWeb implements Deposito {
-  DepositoWeb({this.nome = 'quaderno'});
+  DepositoWeb({this.nome = 'carta'});
 
   final String nome;
 

@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/accesso/accesso_page.dart';
-import 'package:quaderno_app/comune/giorno.dart';
-import 'package:quaderno_app/comune/rete.dart';
-import 'package:quaderno_app/mese/attesa.dart';
-import 'package:quaderno_app/mese/mese.dart';
-import 'package:quaderno_app/mese/mese_page.dart';
-import 'package:quaderno_app/mese/riquadri.dart';
-import 'package:quaderno_app/progetti/progetto.dart';
-import 'package:quaderno_app/spese/avvio.dart';
-import 'package:quaderno_app/spese/coda.dart';
-import 'package:quaderno_app/spese/correggi_page.dart';
-import 'package:quaderno_app/spese/elenco_page.dart';
-import 'package:quaderno_app/spese/nuova_page.dart';
+import 'package:carta/accesso/accesso_page.dart';
+import 'package:carta/comune/giorno.dart';
+import 'package:carta/comune/rete.dart';
+import 'package:carta/mese/attesa.dart';
+import 'package:carta/mese/mese.dart';
+import 'package:carta/mese/mese_page.dart';
+import 'package:carta/mese/riquadri.dart';
+import 'package:carta/progetti/progetto.dart';
+import 'package:carta/spese/avvio.dart';
+import 'package:carta/spese/coda.dart';
+import 'package:carta/spese/correggi_page.dart';
+import 'package:carta/spese/elenco_page.dart';
+import 'package:carta/spese/nuova_page.dart';
 
 import 'attrezzi.dart';
 
@@ -243,7 +243,7 @@ void main() {
 
     testWidgets('un account senza profilo può solo cambiare account', (tester) async {
       schermo(tester, const Size(390, 844));
-      const errore = ErroreRete(TipoErrore.nonAmmesso, 'Questo account non ha un profilo in Quaderno.');
+      const errore = ErroreRete(TipoErrore.nonAmmesso, 'Questo account non ha un profilo in Carta.');
       await apri(tester, mese: const AsyncError(errore, StackTrace.empty));
       expect(find.text(errore.messaggio), findsOneWidget);
       await foto(tester, 'mese/11 senza profilo 390x844');

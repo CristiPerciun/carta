@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/comune/euro.dart';
-import 'package:quaderno_app/comune/giorno.dart';
+import 'package:carta/comune/euro.dart';
+import 'package:carta/comune/giorno.dart';
 
 void main() {
   test('gli importi si scrivono all\'italiana', () {

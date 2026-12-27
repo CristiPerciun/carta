@@ -63,7 +63,7 @@ class _Profilo extends ConsumerWidget {
         const SizedBox(height: 20),
         Text(
           [
-            'Quaderno $_versione',
+            'Carta $_versione',
             if (stato.value case final s? when s.versione.isNotEmpty) 'servizio ${s.versione}',
           ].join(' · '),
           style: Stile.numeri(12, colore: Sistem.medio),

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/comune/deposito.dart';
-import 'package:quaderno_app/comune/deposito_altrove.dart';
-import 'package:quaderno_app/comune/giorno.dart';
+import 'package:carta/comune/deposito.dart';
+import 'package:carta/comune/deposito_altrove.dart';
+import 'package:carta/comune/giorno.dart';
 
 import 'deposito_prove.dart';
 

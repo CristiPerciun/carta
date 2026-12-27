@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/progetti/progetto.dart';
+import 'package:carta/progetti/progetto.dart';
 
 import '../stato/banco.dart';
 
-import 'package:quaderno_app/spese/frase.dart';
+import 'package:carta/spese/frase.dart';
 
 /// Sabato 16 gennaio 2027, come nei disegni.
 final oggi = DateTime(2027, 1, 16);

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/mese/attesa.dart';
+import 'package:carta/mese/attesa.dart';
 
 import 'banco.dart';
 

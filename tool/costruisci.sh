@@ -15,12 +15,12 @@ destinazione=$PWD/compilata
 ferma() { echo "Costruzione ferma: $1" >&2; exit 1; }
 
 rm -rf "$compilata"
-# MSYS_NO_PATHCONV: se no Git Bash trasforma /quaderno/ in C:/Program Files/Git/quaderno/.
+# MSYS_NO_PATHCONV: se no Git Bash trasforma /carta/ in C:/Program Files/Git/carta/.
 # --no-web-resources-cdn: il motore e il carattere di riserva (Roboto) vengono da qui e non da Google.
-MSYS_NO_PATHCONV=1 flutter build web --release --base-href /quaderno/ --no-web-resources-cdn --no-wasm-dry-run
+MSYS_NO_PATHCONV=1 flutter build web --release --base-href /carta/ --no-web-resources-cdn --no-wasm-dry-run
 
 cd "$compilata"
-grep -q '<base href="/quaderno/">' index.html || ferma "in index.html il base href non è /quaderno/"
+grep -q '<base href="/carta/">' index.html || ferma "in index.html il base href non è /carta/"
 
 # Di motori Flutter ne copia sei. index.html chiede sempre canvaskit/canvaskit.* (canvasKitVariant: 'full') e avvia
 # l'app da sé, quindi il resto non lo carica nessuno. flutter_service_worker.js poi va tolto per forza: si

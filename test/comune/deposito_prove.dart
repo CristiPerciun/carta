@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/comune/deposito.dart';
+import 'package:carta/comune/deposito.dart';
 
 /// Quello che ogni deposito deve fare: in memoria (deposito_test.dart) e nel browser (deposito_web_test.dart). [apri]
 /// apre sempre lo stesso, come due schede o come chi chiude l'app e la riapre.

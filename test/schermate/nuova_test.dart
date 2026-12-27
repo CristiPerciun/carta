@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/accesso/accesso_page.dart';
-import 'package:quaderno_app/comune/parti.dart';
-import 'package:quaderno_app/comune/rete.dart';
-import 'package:quaderno_app/mese/mese_page.dart';
-import 'package:quaderno_app/spese/bozza.dart';
-import 'package:quaderno_app/spese/elenco_page.dart';
-import 'package:quaderno_app/spese/nuova_page.dart';
-import 'package:quaderno_app/spese/spesa.dart';
+import 'package:carta/accesso/accesso_page.dart';
+import 'package:carta/comune/parti.dart';
+import 'package:carta/comune/rete.dart';
+import 'package:carta/mese/mese_page.dart';
+import 'package:carta/spese/bozza.dart';
+import 'package:carta/spese/elenco_page.dart';
+import 'package:carta/spese/nuova_page.dart';
+import 'package:carta/spese/spesa.dart';
 
 import 'attrezzi.dart';
 

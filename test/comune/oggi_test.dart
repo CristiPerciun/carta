@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/comune/eventi.dart';
-import 'package:quaderno_app/comune/giorno.dart';
-import 'package:quaderno_app/comune/oggi.dart';
+import 'package:carta/comune/eventi.dart';
+import 'package:carta/comune/giorno.dart';
+import 'package:carta/comune/oggi.dart';
 
 void main() {
   void conOrologio(

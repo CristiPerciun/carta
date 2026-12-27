@@ -5,7 +5,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:quaderno_app/comune/rete.dart';
+import 'package:carta/comune/rete.dart';
 
 /// Un client che non risponde mai, e che si ricorda la richiesta com'era.
 class Muto extends http.BaseClient {
@@ -30,7 +30,7 @@ class Interrotto extends http.BaseClient {
 Future<ErroreRete> errore(int codice, String corpo) async {
   final rete = Rete(MockClient((_) async => http.Response.bytes(utf8.encode(corpo), codice)));
   try {
-    await rete.chiama('GET', '/quaderno/api/avvio');
+    await rete.chiama('GET', '/carta/api/avvio');
   } on ErroreRete catch (e) {
     return e;
   }
@@ -46,9 +46,9 @@ void main() {
         return http.Response.bytes(utf8.encode('{"descrizione": "Caffè 🍕"}'), 200);
       }),
     );
-    final j = await rete.chiama('PUT', '/quaderno/api/spese/a1', token: 'chiave', corpo: {'descrizione': 'Caffè'});
+    final j = await rete.chiama('PUT', '/carta/api/spese/a1', token: 'chiave', corpo: {'descrizione': 'Caffè'});
     expect(j, {'descrizione': 'Caffè 🍕'});
-    expect((vista.method, vista.url.path), ('PUT', '/quaderno/api/spese/a1'));
+    expect((vista.method, vista.url.path), ('PUT', '/carta/api/spese/a1'));
     expect(vista.headers['authorization'], 'Bearer chiave');
     expect(vista.headers['content-type'], startsWith('application/json'));
     expect(jsonDecode(utf8.decode(vista.bodyBytes)), {'descrizione': 'Caffè'});
@@ -99,7 +99,7 @@ void main() {
   test('se non risponde nessuno passa da solo', () async {
     final rete = Rete(MockClient((_) async => throw http.ClientException('Failed to fetch')));
     await expectLater(
-      rete.chiama('GET', '/quaderno/api/avvio'),
+      rete.chiama('GET', '/carta/api/avvio'),
       throwsA(isA<ErroreRete>().having((e) => (e.tipo, e.passa), 'tipo', (TipoErrore.assente, true))),
     );
   });
@@ -110,7 +110,7 @@ void main() {
       ErroreRete? errore;
       var annullata = false;
       Rete(client)
-          .chiama('GET', '/quaderno/api/avvio')
+          .chiama('GET', '/carta/api/avvio')
           .then(
             (_) {},
             onError: (Object e) {
@@ -132,7 +132,7 @@ void main() {
     fakeAsync((async) {
       Object? errore;
       Rete(Interrotto())
-          .chiama('GET', '/quaderno/api/avvio')
+          .chiama('GET', '/carta/api/avvio')
           .then(
             (_) {},
             onError: (Object e) {

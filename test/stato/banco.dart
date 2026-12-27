@@ -8,29 +8,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:quaderno_app/accesso/sessione.dart';
-import 'package:quaderno_app/comune/deposito.dart';
-import 'package:quaderno_app/comune/deposito_altrove.dart';
-import 'package:quaderno_app/comune/eventi.dart';
-import 'package:quaderno_app/comune/giorno.dart';
-import 'package:quaderno_app/comune/oggi.dart';
-import 'package:quaderno_app/comune/rete.dart';
-import 'package:quaderno_app/mese/mese.dart';
-import 'package:quaderno_app/spese/avvio.dart';
-import 'package:quaderno_app/spese/coda.dart';
-import 'package:quaderno_app/spese/spesa.dart';
+import 'package:carta/accesso/sessione.dart';
+import 'package:carta/comune/deposito.dart';
+import 'package:carta/comune/deposito_altrove.dart';
+import 'package:carta/comune/eventi.dart';
+import 'package:carta/comune/giorno.dart';
+import 'package:carta/comune/oggi.dart';
+import 'package:carta/comune/rete.dart';
+import 'package:carta/mese/mese.dart';
+import 'package:carta/spese/avvio.dart';
+import 'package:carta/spese/coda.dart';
+import 'package:carta/spese/spesa.dart';
 
 export 'package:flutter_riverpod/flutter_riverpod.dart';
-export 'package:quaderno_app/accesso/sessione.dart';
-export 'package:quaderno_app/comune/deposito.dart';
-export 'package:quaderno_app/comune/giorno.dart';
-export 'package:quaderno_app/comune/oggi.dart';
-export 'package:quaderno_app/comune/rete.dart';
-export 'package:quaderno_app/mese/mese.dart';
-export 'package:quaderno_app/spese/archivio.dart';
-export 'package:quaderno_app/spese/avvio.dart';
-export 'package:quaderno_app/spese/coda.dart';
-export 'package:quaderno_app/spese/spesa.dart';
+export 'package:carta/accesso/sessione.dart';
+export 'package:carta/comune/deposito.dart';
+export 'package:carta/comune/giorno.dart';
+export 'package:carta/comune/oggi.dart';
+export 'package:carta/comune/rete.dart';
+export 'package:carta/mese/mese.dart';
+export 'package:carta/spese/archivio.dart';
+export 'package:carta/spese/avvio.dart';
+export 'package:carta/spese/coda.dart';
+export 'package:carta/spese/spesa.dart';
 
 const email = 'prova@esempio.it', altraEmail = 'altra@esempio.it';
 
@@ -118,7 +118,7 @@ class ServerFinto {
   var password = 'giusta';
   var ammessi = {email};
 
-  /// Quello che succede a tutte le richieste a Quaderno, finché non si toglie.
+  /// Quello che succede a tutte le richieste a Carta, finché non si toglie.
   Guasto? guasto;
 
   /// Come [guasto], ma solo per quelle che scrivono: le letture vanno.
@@ -164,8 +164,8 @@ class ServerFinto {
       if (guasto == Guasto.spento) throw http.ClientException('Failed to fetch');
       return _casa(r, percorso.substring('/casa/api'.length));
     }
-    if (!percorso.startsWith('/quaderno/api/')) return _json({'detail': 'Not Found'}, 404);
-    final dove = percorso.substring('/quaderno/api'.length);
+    if (!percorso.startsWith('/carta/api/')) return _json({'detail': 'Not Found'}, 404);
+    final dove = percorso.substring('/carta/api'.length);
     richieste.add('${r.method} $dove');
     momenti.add(async.elapsed.inSeconds);
     final capita =
@@ -173,12 +173,12 @@ class ServerFinto {
     if (capita == Guasto.spento) throw http.ClientException('Failed to fetch');
     if (capita == Guasto.muto) return Completer<http.Response>().future;
     if (capita == Guasto.tardi) {
-      Timer(const Duration(seconds: 20), () => _quaderno(r, dove));
+      Timer(const Duration(seconds: 20), () => _carta(r, dove));
       return Completer<http.Response>().future;
     }
     if (viaggio > Duration.zero) await Future<void>.delayed(viaggio);
     if (capita == Guasto.rotto) return http.Response('<html>502 Bad Gateway</html>', 502);
-    final risposta = _quaderno(r, dove);
+    final risposta = _carta(r, dove);
     if (capita == Guasto.risposta) throw http.ClientException('Connection closed while receiving data');
     if (capita == Guasto.mutoMaArrivata) return Completer<http.Response>().future;
     if (viaggio > Duration.zero) await Future<void>.delayed(viaggio);
@@ -199,7 +199,7 @@ class ServerFinto {
     return _json({'token': nuovo, 'email': token[nuovo], 'name': 'Cristian'});
   }
 
-  http.Response _quaderno(http.Request r, String dove) {
+  http.Response _carta(http.Request r, String dove) {
     final chi = token[r.headers['authorization']?.substring('Bearer '.length)];
     if (chi == null) return _json({'detail': 'Sessione scaduta o chiusa: entra di nuovo'}, 401);
     if (!ammessi.contains(chi)) return _json({'detail': 'Qui non hai un profilo'}, 403);

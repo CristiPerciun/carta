@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/profilo/stato_server.dart';
+import 'package:carta/profilo/stato_server.dart';
 
 import 'banco.dart';
 
@@ -45,7 +45,7 @@ void main() {
     expect(server.token.keys, ['chiave-1'], reason: 'resta solo quello che c\'era');
   });
 
-  prova('se Quaderno non risponde non si entra a metà', (async, server) {
+  prova('se Carta non risponde non si entra a metà', (async, server) {
     final t = Telefono(server, entrato: false);
     server.prossimi.add(Guasto.rotto);
     expect(() => aspetta(async, entra(t)), throwsA(isA<ErroreRete>()));

@@ -3,7 +3,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
-@JS('quadernoOccupato')
+@JS('cartaOccupata')
 external set _occupato(bool valore);
 
 void segnaOccupato(bool occupato) => _occupato = occupato;

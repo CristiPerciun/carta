@@ -1,9 +1,9 @@
 {
-  "name": "Quaderno",
-  "short_name": "Quaderno",
+  "name": "Carta",
+  "short_name": "Carta",
   "description": "Spese, progetti di casa e scontrini.",
   "lang": "it",
-  "id": "/quaderno/",
+  "id": "/carta/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

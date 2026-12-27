@@ -7,14 +7,14 @@ import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/comune/deposito.dart';
-import 'package:quaderno_app/comune/deposito_web.dart';
-import 'package:quaderno_app/comune/eventi_web.dart';
+import 'package:carta/comune/deposito.dart';
+import 'package:carta/comune/deposito_web.dart';
+import 'package:carta/comune/eventi_web.dart';
 import 'package:web/web.dart' as web;
 
 import 'deposito_prove.dart';
 
-@JS('quadernoOccupato')
+@JS('cartaOccupata')
 external bool? get occupato;
 
 /// Apre il deposito da fuori, come farebbe un'altra scheda.

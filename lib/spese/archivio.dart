@@ -111,7 +111,7 @@ class Archivio {
     lavora();
   }
 
-  final ApiQuaderno _api;
+  final ApiCarta _api;
   final Deposito _deposito;
   final DateTime Function() _ora;
   late final _chiavi = Chiavi(_api.email);

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/mese/mese_page.dart';
-import 'package:quaderno_app/spese/elenco_page.dart';
-import 'package:quaderno_app/spese/nuova_page.dart';
+import 'package:carta/mese/mese_page.dart';
+import 'package:carta/spese/elenco_page.dart';
+import 'package:carta/spese/nuova_page.dart';
 
 import 'attrezzi.dart';
 

@@ -9,8 +9,8 @@
 const VERSIONE = 'prova';
 const FILE = {};
 
-const BASE = new URL('./', self.location).pathname; // /quaderno/
-const DEPOSITO = 'quaderno-' + VERSIONE; // l'altra app dello stesso indirizzo (/casa/) può averne di suoi
+const BASE = new URL('./', self.location).pathname; // /carta/
+const DEPOSITO = 'carta-' + VERSIONE; // l'altra app dello stesso indirizzo (/casa/) può averne di suoi
 
 // Finché manca anche un solo file la versione non si installa, e resta in servizio quella di prima.
 self.addEventListener('install', (e) => e.waitUntil(scarica().then(() => self.skipWaiting())));
@@ -51,7 +51,7 @@ async function pulisci() {
   const depositi = await caches.keys(); // prima dei controlli: uno nato dopo non è in elenco
   const pagine = await self.clients.matchAll({ type: 'window' });
   if (pagine.length > 1 || self.registration.installing || self.registration.waiting) return;
-  for (const nome of depositi) if (nome.startsWith('quaderno-') && nome !== DEPOSITO) await caches.delete(nome);
+  for (const nome of depositi) if (nome.startsWith('carta-') && nome !== DEPOSITO) await caches.delete(nome);
 }
 
 self.addEventListener('fetch', (e) => {

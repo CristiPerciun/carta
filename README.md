@@ -1,13 +1,13 @@
-# Quaderno, l'app
+# Carta, l'app
 
-L'app di **Quaderno**: spese, progetti di casa e scontrini. È un'app web in Flutter: si apre da https://<dominio>/quaderno/, si aggiunge alla schermata Home dell'iPhone e si usa anche dal PC. La serve il Raspberry, ma dopo la prima apertura sta nel telefono: si apre subito, anche senza rete o a Raspberry spento.
+L'app di **Carta**: spese, progetti di casa e scontrini. È un'app web in Flutter: si apre da https://<dominio>/carta/, si aggiunge alla schermata Home dell'iPhone e si usa anche dal PC. La serve il Raspberry, ma dopo la prima apertura sta nel telefono: si apre subito, anche senza rete o a Raspberry spento.
 
-Qui c'è tutta l'app, sorgenti e versione compilata. Il servizio che tiene i dati è `quaderno-sv`, nel repository privato `sv_home`. Per provarli insieme sul PC i due repository vanno tenuti uno accanto all'altro.
+Qui c'è tutta l'app, sorgenti e versione compilata. Il servizio che tiene i dati è `carta-sv`, nel repository privato `sv_home`. Per provarli insieme sul PC i due repository vanno tenuti uno accanto all'altro.
 
 ```
 WorkSpace/
 ├─ carta/                   questa app
-└─ sv_home/quaderno-sv/     il servizio: API.md è il contratto tra i due
+└─ sv_home/carta-sv/        il servizio: API.md è il contratto tra i due
 ```
 
 ## Cartelle
@@ -35,10 +35,10 @@ In Git Bash, da questa cartella:
 
 ```bash
 bash tool/costruisci.sh
-../sv_home/quaderno-sv/.venv/Scripts/python ../sv_home/quaderno-sv/tools/dev_server.py
+../sv_home/carta-sv/.venv/Scripts/python ../sv_home/carta-sv/tools/dev_server.py
 ```
 
-Poi apri http://127.0.0.1:8768/quaderno/. Con `flutter run -d chrome` l'app si apre senza la parte che la conserva nel telefono.
+Poi apri http://127.0.0.1:8768/carta/. Con `flutter run -d chrome` l'app si apre senza la parte che la conserva nel telefono.
 
 ## Costruire una versione
 
@@ -49,7 +49,7 @@ Poi `node tool/prova.mjs` la apre in Edge e controlla che parta, che stia dentro
 ## Senza rete e aggiornamenti
 
 - **La prima apertura** scarica tutto: circa 12 MB, 5,6 con la compressione di nginx. Appena l'app si vede, `sw.js` la mette in un deposito del telefono. L'app aggiunta alla Home dell'iPhone ha un deposito suo: la prima volta va aperta da lì con la rete.
-- **Le altre volte** l'app arriva dal deposito. Al server vanno solo le chiamate a `/quaderno/api` e a `/casa/api`, che `sw.js` non tocca, e il controllo delle versioni: a ogni apertura, al ritorno dopo più di un minuto e ogni ora.
+- **Le altre volte** l'app arriva dal deposito. Al server vanno solo le chiamate a `/carta/api` e a `/casa/api`, che `sw.js` non tocca, e il controllo delle versioni: a ogni apertura, al ritorno dopo più di un minuto e ogni ora.
 - **Una versione nuova** si scarica in sottofondo, solo i file cambiati, e ogni file si confronta con la sua impronta. Entra in servizio quando ci sono tutti. Se lo scaricamento si interrompe resta quella di prima, e la volta dopo si riprende da dov'era.
 - **La si vede** alla prossima apertura. Se l'app è rimasta aperta, la pagina si ricarica da sola quando è nascosta da più di un minuto o è appena tornata dopo un'assenza così. Mai con qualcosa di scritto e non salvato: lo dice `segnaOccupato` in `lib/comune/eventi.dart`.
 - **Due versioni non si mescolano.** I file stanno in cartelle con l'impronta nel nome (`codice-…`, `motore-…`), quindi un indirizzo non cambia mai contenuto. Il deposito vecchio si toglie quando nessuna pagina lo usa più.

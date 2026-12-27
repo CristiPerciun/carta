@@ -68,7 +68,7 @@ class _AppState extends ConsumerState<App> {
     // Finché non si sa se qualcuno è entrato non si va da nessuna parte: è un attimo, e resta il fondo dell'app
     final siSa = ref.watch(sessioneProvider.select((s) => s.hasValue || s.hasError));
     return MaterialApp.router(
-      title: 'Quaderno',
+      title: 'Carta',
       debugShowCheckedModeBanner: false,
       theme: temaScuro(),
       locale: const Locale('it'),

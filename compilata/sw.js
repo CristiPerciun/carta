@@ -6,30 +6,30 @@
 // si ricarica. Quando, lo decide la pagina (web/index.html).
 
 // Queste due le scrive tool/costruisci.sh. FILE: nome → impronta di ogni file che serve all'app.
-const VERSIONE = '20261227-171814';
+const VERSIONE = '20261227-173107';
 const FILE = {
-  'index.html': 'sha256-l1ND67OyOpWUzKsQ1+ja437/910BmEplsm1+46cM2ZM=',
-  'codice-46f1ce03edfd/assets/AssetManifest.bin': 'sha256-azmJCPpP6aFaV3LZeMwbUBl8gSWNsFx5+QFEYyJfWE8=',
-  'codice-46f1ce03edfd/assets/AssetManifest.bin.json': 'sha256-pneh9PDYJ1YeXx4IuKQY0ZPX8EGd8ND/SpK+yopMtb8=',
-  'codice-46f1ce03edfd/assets/FontManifest.json': 'sha256-aW2MkG+XTg2VM+LpBfoYBVyL94eoFiBd32doKg5ngeg=',
-  'codice-46f1ce03edfd/assets/assets/fonts/IBMPlexMono-Medium.ttf': 'sha256-T8FKc8pTup0y/XWa4coaMTMyYDXQ3TN4YrPuFjPMFW4=',
-  'codice-46f1ce03edfd/assets/assets/fonts/IBMPlexMono-Regular.ttf': 'sha256-p/3Jk/nwOHyu26TkJSETb6l+TAg3rmI5vwQTzPivAMI=',
-  'codice-46f1ce03edfd/assets/assets/fonts/IBMPlexSans-Medium.ttf': 'sha256-b3qMQhngIf98kTG8Xx96+XvNFDallXjURKjLkul5F0I=',
-  'codice-46f1ce03edfd/assets/assets/fonts/IBMPlexSans-Regular.ttf': 'sha256-bb4IJGPPdJz6BX1FwwSMkPTfAxSWSY5bW9/Qtrq7nRY=',
-  'codice-46f1ce03edfd/assets/assets/fonts/IBMPlexSans-SemiBold.ttf': 'sha256-UxHGb9bQSuRWcSNvfq5me2ccBsHcfojVLCBuX63Q+yE=',
-  'codice-46f1ce03edfd/assets/assets/fonts/SchibstedGrotesk-Bold.ttf': 'sha256-0dHtkwHxmplBYbC3Y9sRzONWIER36BvzQ00vXdhZBeA=',
-  'codice-46f1ce03edfd/assets/fonts/MaterialIcons-Regular.otf': 'sha256-2brX8md1canFWGu5ap/Tdpocd0J3HwFl8/nQiN+JweE=',
-  'codice-46f1ce03edfd/assets/fonts/fallback/Roboto-Regular.ttf': 'sha256-eehRQEZX2sIQaz0irSVtR4JKmldlRY7bcskQKkWBbZU=',
-  'codice-46f1ce03edfd/assets/packages/material_ui/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
-  'codice-46f1ce03edfd/assets/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
-  'codice-46f1ce03edfd/assets/shaders/stretch_effect.frag': 'sha256-q0EvB6W5tQtnqIWyTb4Wkpc4rihjBAfWSQySTK8KMiA=',
-  'codice-46f1ce03edfd/main.dart.js': 'sha256-FCIatBb/b2pf/dWUIz0PcUoK6/v/sh3wPSPxzLU4qdM=',
+  'index.html': 'sha256-1GMfsQx4OHoIyOHcP0j+6uEH9/uGCcjttgkSwfsV1J8=',
+  'codice-073ece4ad4ae/assets/AssetManifest.bin': 'sha256-azmJCPpP6aFaV3LZeMwbUBl8gSWNsFx5+QFEYyJfWE8=',
+  'codice-073ece4ad4ae/assets/AssetManifest.bin.json': 'sha256-pneh9PDYJ1YeXx4IuKQY0ZPX8EGd8ND/SpK+yopMtb8=',
+  'codice-073ece4ad4ae/assets/FontManifest.json': 'sha256-aW2MkG+XTg2VM+LpBfoYBVyL94eoFiBd32doKg5ngeg=',
+  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexMono-Medium.ttf': 'sha256-T8FKc8pTup0y/XWa4coaMTMyYDXQ3TN4YrPuFjPMFW4=',
+  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexMono-Regular.ttf': 'sha256-p/3Jk/nwOHyu26TkJSETb6l+TAg3rmI5vwQTzPivAMI=',
+  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexSans-Medium.ttf': 'sha256-b3qMQhngIf98kTG8Xx96+XvNFDallXjURKjLkul5F0I=',
+  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexSans-Regular.ttf': 'sha256-bb4IJGPPdJz6BX1FwwSMkPTfAxSWSY5bW9/Qtrq7nRY=',
+  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexSans-SemiBold.ttf': 'sha256-UxHGb9bQSuRWcSNvfq5me2ccBsHcfojVLCBuX63Q+yE=',
+  'codice-073ece4ad4ae/assets/assets/fonts/SchibstedGrotesk-Bold.ttf': 'sha256-0dHtkwHxmplBYbC3Y9sRzONWIER36BvzQ00vXdhZBeA=',
+  'codice-073ece4ad4ae/assets/fonts/MaterialIcons-Regular.otf': 'sha256-2brX8md1canFWGu5ap/Tdpocd0J3HwFl8/nQiN+JweE=',
+  'codice-073ece4ad4ae/assets/fonts/fallback/Roboto-Regular.ttf': 'sha256-eehRQEZX2sIQaz0irSVtR4JKmldlRY7bcskQKkWBbZU=',
+  'codice-073ece4ad4ae/assets/packages/material_ui/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
+  'codice-073ece4ad4ae/assets/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
+  'codice-073ece4ad4ae/assets/shaders/stretch_effect.frag': 'sha256-q0EvB6W5tQtnqIWyTb4Wkpc4rihjBAfWSQySTK8KMiA=',
+  'codice-073ece4ad4ae/main.dart.js': 'sha256-cAPhI8XrrURcQBSELrjgwsGf6iWFGhgCiGf+g5HMlwg=',
   'motore-674a333c1c53/canvaskit.js': 'sha256-u1WfYIDH0xKsKpErSr7J9o/z0wItSmA8d5a5sxRgZCs=',
   'motore-674a333c1c53/canvaskit.wasm': 'sha256-++1RekPoJFJAREZoPwDy6HbYNa7YRBBpV1nme2uwHNM=',
 };
 
-const BASE = new URL('./', self.location).pathname; // /quaderno/
-const DEPOSITO = 'quaderno-' + VERSIONE; // l'altra app dello stesso indirizzo (/casa/) può averne di suoi
+const BASE = new URL('./', self.location).pathname; // /carta/
+const DEPOSITO = 'carta-' + VERSIONE; // l'altra app dello stesso indirizzo (/casa/) può averne di suoi
 
 // Finché manca anche un solo file la versione non si installa, e resta in servizio quella di prima.
 self.addEventListener('install', (e) => e.waitUntil(scarica().then(() => self.skipWaiting())));
@@ -70,7 +70,7 @@ async function pulisci() {
   const depositi = await caches.keys(); // prima dei controlli: uno nato dopo non è in elenco
   const pagine = await self.clients.matchAll({ type: 'window' });
   if (pagine.length > 1 || self.registration.installing || self.registration.waiting) return;
-  for (const nome of depositi) if (nome.startsWith('quaderno-') && nome !== DEPOSITO) await caches.delete(nome);
+  for (const nome of depositi) if (nome.startsWith('carta-') && nome !== DEPOSITO) await caches.delete(nome);
 }
 
 self.addEventListener('fetch', (e) => {

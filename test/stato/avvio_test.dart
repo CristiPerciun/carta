@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quaderno_app/progetti/progetto.dart';
+import 'package:carta/progetti/progetto.dart';
 
 import 'banco.dart';
 
