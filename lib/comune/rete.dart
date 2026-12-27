@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -49,43 +50,84 @@ final reteProvider = Provider<Rete>((ref) => Rete(ref.watch(clientProvider)));
 class Rete {
   const Rete(this._client);
 
-  /// Dopo tanto così si considera che non risponda nessuno.
+  /// Dopo tanto silenzio si considera che non risponda nessuno.
   static const attesa = Duration(seconds: 12);
 
   final http.Client _client;
 
+  /// Una foto, un PDF o uno zip possono metterci di più, con una rete lenta.
+  static const attesaFile = Duration(seconds: 90);
+
   /// L'oggetto JSON della risposta. Ogni altro esito è un [ErroreRete], con la frase del server se ne ha una.
+  /// Al posto di [corpo] si può mandare un [file] com'è.
   Future<Map<String, dynamic>> chiama(
     String metodo,
     String percorso, {
     String? token,
     Map<String, dynamic>? corpo,
+    Uint8List? file,
   }) async {
+    final risposta = await _manda(metodo, percorso, token, corpo, file, file == null ? attesa : attesaFile);
+    final json = _json(risposta);
+    return json is Map<String, dynamic> ? json : throw _nonCapita;
+  }
+
+  /// Il contenuto di un file del server.
+  Future<Uint8List> scarica(String percorso, {String? token}) async =>
+      (await _manda('GET', percorso, token, null, null, attesaFile)).bodyBytes;
+
+  /// La risposta, se è andata bene.
+  Future<http.Response> _manda(
+    String metodo,
+    String percorso,
+    String? token,
+    Map<String, dynamic>? corpo,
+    Uint8List? file,
+    Duration attesa,
+  ) async {
     final lascia = Completer<void>();
     final richiesta = http.AbortableRequest(metodo, Uri.base.resolve(percorso), abortTrigger: lascia.future);
     if (token != null) richiesta.headers['authorization'] = 'Bearer $token';
     if (corpo != null) {
       richiesta.headers['content-type'] = 'application/json';
       richiesta.body = jsonEncode(corpo);
+    } else if (file != null) {
+      richiesta.headers['content-type'] = 'application/octet-stream';
+      richiesta.bodyBytes = file;
+    }
+
+    // Il limite è sul silenzio, non sul totale: un file grande su una linea lenta ci mette quanto deve
+    final silenzio = Completer<Never>();
+    Timer? orologio;
+    void aspetta() {
+      orologio?.cancel();
+      orologio = Timer(attesa, () {
+        if (!silenzio.isCompleted) silenzio.completeError(TimeoutException(null, attesa));
+      });
     }
 
     final http.Response risposta;
     try {
-      risposta = await _client.send(richiesta).then(http.Response.fromStream).timeout(attesa);
+      aspetta();
+      final arrivo = await Future.any([_client.send(richiesta), silenzio.future]);
+      aspetta();
+      final dati = arrivo.stream.map((pezzo) {
+        aspetta();
+        return pezzo;
+      });
+      final byte = await Future.any([http.ByteStream(dati).toBytes(), silenzio.future]);
+      risposta = http.Response.bytes(byte, arrivo.statusCode, headers: arrivo.headers);
     } on Exception {
       // Una richiesta data per persa non deve arrivare al server più tardi, magari dopo una più nuova
       lascia.complete();
       throw const ErroreRete(TipoErrore.assente, 'Il Raspberry non risponde: manca la rete, oppure è fermo.');
+    } finally {
+      orologio?.cancel();
     }
 
-    Object? json;
-    try {
-      json = jsonDecode(utf8.decode(risposta.bodyBytes));
-    } on FormatException {
-      // non è JSON: al posto di Carta ha risposto qualcos'altro, per esempio nginx
-    }
     final codice = risposta.statusCode;
-    if (codice >= 200 && codice < 300) return json is Map<String, dynamic> ? json : throw _nonCapita;
+    if (codice >= 200 && codice < 300) return risposta;
+    final json = _json(risposta);
     final tipo = switch (codice) {
       401 => TipoErrore.sessione,
       403 => TipoErrore.nonAmmesso,
@@ -96,6 +138,15 @@ class Rete {
     };
     final frase = json is Map<String, dynamic> ? json['detail'] : null;
     throw ErroreRete(tipo, frase is String && frase.trim().isNotEmpty ? frase : _frasi[tipo]!);
+  }
+
+  /// Null se non è JSON: al posto di Carta ha risposto qualcos'altro, per esempio nginx.
+  static Object? _json(http.Response risposta) {
+    try {
+      return jsonDecode(utf8.decode(risposta.bodyBytes));
+    } on FormatException {
+      return null;
+    }
   }
 
   /// Legge una risposta con [come]. Se non è fatta come ci si aspetta è un guasto del server, non dell'app.

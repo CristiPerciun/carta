@@ -6,24 +6,24 @@
 // si ricarica. Quando, lo decide la pagina (web/index.html).
 
 // Queste due le scrive tool/costruisci.sh. FILE: nome → impronta di ogni file che serve all'app.
-const VERSIONE = '20261227-173107';
+const VERSIONE = '20261227-203138';
 const FILE = {
-  'index.html': 'sha256-1GMfsQx4OHoIyOHcP0j+6uEH9/uGCcjttgkSwfsV1J8=',
-  'codice-073ece4ad4ae/assets/AssetManifest.bin': 'sha256-azmJCPpP6aFaV3LZeMwbUBl8gSWNsFx5+QFEYyJfWE8=',
-  'codice-073ece4ad4ae/assets/AssetManifest.bin.json': 'sha256-pneh9PDYJ1YeXx4IuKQY0ZPX8EGd8ND/SpK+yopMtb8=',
-  'codice-073ece4ad4ae/assets/FontManifest.json': 'sha256-aW2MkG+XTg2VM+LpBfoYBVyL94eoFiBd32doKg5ngeg=',
-  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexMono-Medium.ttf': 'sha256-T8FKc8pTup0y/XWa4coaMTMyYDXQ3TN4YrPuFjPMFW4=',
-  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexMono-Regular.ttf': 'sha256-p/3Jk/nwOHyu26TkJSETb6l+TAg3rmI5vwQTzPivAMI=',
-  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexSans-Medium.ttf': 'sha256-b3qMQhngIf98kTG8Xx96+XvNFDallXjURKjLkul5F0I=',
-  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexSans-Regular.ttf': 'sha256-bb4IJGPPdJz6BX1FwwSMkPTfAxSWSY5bW9/Qtrq7nRY=',
-  'codice-073ece4ad4ae/assets/assets/fonts/IBMPlexSans-SemiBold.ttf': 'sha256-UxHGb9bQSuRWcSNvfq5me2ccBsHcfojVLCBuX63Q+yE=',
-  'codice-073ece4ad4ae/assets/assets/fonts/SchibstedGrotesk-Bold.ttf': 'sha256-0dHtkwHxmplBYbC3Y9sRzONWIER36BvzQ00vXdhZBeA=',
-  'codice-073ece4ad4ae/assets/fonts/MaterialIcons-Regular.otf': 'sha256-2brX8md1canFWGu5ap/Tdpocd0J3HwFl8/nQiN+JweE=',
-  'codice-073ece4ad4ae/assets/fonts/fallback/Roboto-Regular.ttf': 'sha256-eehRQEZX2sIQaz0irSVtR4JKmldlRY7bcskQKkWBbZU=',
-  'codice-073ece4ad4ae/assets/packages/material_ui/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
-  'codice-073ece4ad4ae/assets/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
-  'codice-073ece4ad4ae/assets/shaders/stretch_effect.frag': 'sha256-q0EvB6W5tQtnqIWyTb4Wkpc4rihjBAfWSQySTK8KMiA=',
-  'codice-073ece4ad4ae/main.dart.js': 'sha256-cAPhI8XrrURcQBSELrjgwsGf6iWFGhgCiGf+g5HMlwg=',
+  'index.html': 'sha256-REensz1g+fu612vy48ZRjRRkPwMOHxKv52rYyxbgGXg=',
+  'codice-029bcd4d7207/assets/AssetManifest.bin': 'sha256-azmJCPpP6aFaV3LZeMwbUBl8gSWNsFx5+QFEYyJfWE8=',
+  'codice-029bcd4d7207/assets/AssetManifest.bin.json': 'sha256-pneh9PDYJ1YeXx4IuKQY0ZPX8EGd8ND/SpK+yopMtb8=',
+  'codice-029bcd4d7207/assets/FontManifest.json': 'sha256-aW2MkG+XTg2VM+LpBfoYBVyL94eoFiBd32doKg5ngeg=',
+  'codice-029bcd4d7207/assets/assets/fonts/IBMPlexMono-Medium.ttf': 'sha256-T8FKc8pTup0y/XWa4coaMTMyYDXQ3TN4YrPuFjPMFW4=',
+  'codice-029bcd4d7207/assets/assets/fonts/IBMPlexMono-Regular.ttf': 'sha256-p/3Jk/nwOHyu26TkJSETb6l+TAg3rmI5vwQTzPivAMI=',
+  'codice-029bcd4d7207/assets/assets/fonts/IBMPlexSans-Medium.ttf': 'sha256-b3qMQhngIf98kTG8Xx96+XvNFDallXjURKjLkul5F0I=',
+  'codice-029bcd4d7207/assets/assets/fonts/IBMPlexSans-Regular.ttf': 'sha256-bb4IJGPPdJz6BX1FwwSMkPTfAxSWSY5bW9/Qtrq7nRY=',
+  'codice-029bcd4d7207/assets/assets/fonts/IBMPlexSans-SemiBold.ttf': 'sha256-UxHGb9bQSuRWcSNvfq5me2ccBsHcfojVLCBuX63Q+yE=',
+  'codice-029bcd4d7207/assets/assets/fonts/SchibstedGrotesk-Bold.ttf': 'sha256-0dHtkwHxmplBYbC3Y9sRzONWIER36BvzQ00vXdhZBeA=',
+  'codice-029bcd4d7207/assets/fonts/MaterialIcons-Regular.otf': 'sha256-2brX8md1canFWGu5ap/Tdpocd0J3HwFl8/nQiN+JweE=',
+  'codice-029bcd4d7207/assets/fonts/fallback/Roboto-Regular.ttf': 'sha256-eehRQEZX2sIQaz0irSVtR4JKmldlRY7bcskQKkWBbZU=',
+  'codice-029bcd4d7207/assets/packages/material_ui/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
+  'codice-029bcd4d7207/assets/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
+  'codice-029bcd4d7207/assets/shaders/stretch_effect.frag': 'sha256-q0EvB6W5tQtnqIWyTb4Wkpc4rihjBAfWSQySTK8KMiA=',
+  'codice-029bcd4d7207/main.dart.js': 'sha256-agTkdlj5whd8oRWRyFxJNhbzAP2n3pr+JDK332g1JMw=',
   'motore-674a333c1c53/canvaskit.js': 'sha256-u1WfYIDH0xKsKpErSr7J9o/z0wItSmA8d5a5sxRgZCs=',
   'motore-674a333c1c53/canvaskit.wasm': 'sha256-++1RekPoJFJAREZoPwDy6HbYNa7YRBBpV1nme2uwHNM=',
 };
@@ -72,6 +72,45 @@ async function pulisci() {
   if (pagine.length > 1 || self.registration.installing || self.registration.waiting) return;
   for (const nome of depositi) if (nome.startsWith('carta-') && nome !== DEPOSITO) await caches.delete(nome);
 }
+
+// Un avviso del servizio: {titolo, testo, pagina, chiave}. Si mostra sempre qualcosa, anche se è arrivato rovinato: iPhone
+// toglie il permesso a chi riceve un avviso e non lo fa vedere.
+self.addEventListener('push', (e) => {
+  let avviso = {};
+  try { avviso = Object(e.data.json()); } catch { /* vuoto, o non è JSON */ }
+  e.waitUntil(self.registration.showNotification(avviso.titolo || 'Carta', {
+    body: avviso.testo || 'C’è qualcosa che ti aspetta.',
+    tag: avviso.chiave, // lo stesso avviso arrivato due volte resta uno
+    icon: BASE + 'icone/192.png',
+    data: avviso.pagina,
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(vai(e.notification.data || '/'));
+});
+
+// L'ultimo avviso toccato: dove porta, a quale pagina lo si è già detto, e quando.
+let toccato = null;
+
+// Se l'app è già aperta le si dice solo dove andare (web/index.html): ricaricarla farebbe perdere quello che si scrive.
+async function vai(pagina) {
+  const app = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+    .find((p) => new URL(p.url).pathname === BASE);
+  toccato = { pagina, chi: app && app.id, quando: Date.now() };
+  if (!app) return self.clients.openWindow(BASE + '#' + pagina);
+  app.postMessage({ pagina });
+  await app.focus();
+}
+
+// Una pagina appena partita saluta. Se è un avviso che l'ha aperta, o se tornando davanti si è ricaricata per passare a una
+// versione nuova, può essere rimasta all'indirizzo sbagliato: le si dice quello giusto.
+self.addEventListener('message', (e) => {
+  if (!toccato || e.source.id === toccato.chi) return;
+  if (Date.now() - toccato.quando < 15000) e.source.postMessage({ pagina: toccato.pagina });
+  toccato = null;
+});
 
 self.addEventListener('fetch', (e) => {
   const { method, mode, url } = e.request;

@@ -78,8 +78,34 @@ class Progetto {
     ultima: ultima ?? this.ultima,
   );
 
-  Map<String, dynamic> toJson() => {
-    'id': id,
+  /// Questo progetto corretto adesso, il giorno [oggi]. Quando finisce prende la data di oggi; riaperto, la perde.
+  Progetto corretto({
+    String? nome,
+    StatoProgetto? stato,
+    int? Function()? budget,
+    String? nota,
+    required DateTime oggi,
+    required int adesso,
+  }) {
+    final nuovo = stato ?? this.stato;
+    return Progetto(
+      id: id,
+      nome: nome ?? this.nome,
+      stato: nuovo,
+      budget: budget == null ? this.budget : budget(),
+      inizio: inizio,
+      fine: nuovo != StatoProgetto.finito ? null : (this.stato == StatoProgetto.finito ? fine : oggi),
+      nota: nota ?? this.nota,
+      // Il server tiene la versione più recente: questa deve esserlo anche se l'orologio del telefono è indietro
+      modificato: adesso > modificato ? adesso : modificato + 1,
+      speso: speso,
+      spese: spese,
+      ultima: ultima,
+    );
+  }
+
+  /// Quello che si manda con PUT /progetti/{id}.
+  Map<String, dynamic> corpo() => {
     'nome': nome,
     'stato': stato.codice,
     'budget': budget,
@@ -87,6 +113,12 @@ class Progetto {
     'fine': fine == null ? null : iso(fine!),
     'nota': nota,
     'modificato': modificato,
+  };
+
+  /// Tutto, per ricordarlo sul telefono.
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    ...corpo(),
     'speso': speso,
     'spese': spese,
     'ultima': ultima == null ? null : iso(ultima!),

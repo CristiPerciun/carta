@@ -14,6 +14,7 @@ import '../comune/tema.dart';
 import '../mese/mese.dart';
 import '../mese/riquadri.dart';
 import '../profilo/profilo_sheet.dart';
+import 'apri.dart';
 import 'avvio.dart';
 import 'righe.dart';
 import 'spesa.dart';
@@ -126,11 +127,8 @@ class _ElencoPageState extends ConsumerState<ElencoPage> {
                   if (spese != null)
                     SliverList.builder(
                       itemCount: spese.length,
-                      itemBuilder: (context, i) => _Riga(
-                        spese[i],
-                        nota: nota(spese[i], avvio),
-                        onTap: () => context.push('/spesa/$mese/${spese[i].id}'),
-                      ),
+                      itemBuilder: (context, i) =>
+                          _Riga(spese[i], nota: nota(spese[i], avvio), onTap: () => apriSpesa(context, spese[i])),
                     ),
                 ],
               ),

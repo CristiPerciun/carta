@@ -1,0 +1,173 @@
+// Lo scontrino che si sta fotografando, dal primo tocco fino a «Va bene». Sta qui e non nella pagina: la fotocamera si apre
+// prima che la pagina ci sia, e se la sessione scade a metà le foto si devono ritrovare dopo essere rientrati.
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../accesso/sessione.dart';
+import '../comune/eventi.dart';
+import '../comune/file.dart';
+import '../comune/parti.dart';
+import '../spese/spesa.dart';
+import 'coda_foto.dart';
+
+/// Un pezzo dello scontrino, e se viene dalla fotocamera: «Rifai» riapre quella, o la scelta dei file.
+typedef Pezzo = ({FileScelto file, bool fotocamera});
+
+@immutable
+class Scatto {
+  const Scatto({
+    required this.id,
+    this.pezzi = const [],
+    this.scelto = 0,
+    this.progetto,
+    this.alPostoDi,
+    this.inArrivo = false,
+    this.errore,
+  });
+
+  /// Sempre lo stesso anche se si riprova a salvarlo: lo scontrino non entra due volte.
+  final String id;
+  final List<Pezzo> pezzi;
+
+  /// Quello che si guarda in grande.
+  final int scelto;
+
+  /// L'id del progetto, o null.
+  final String? progetto;
+
+  /// L'id di uno scontrino illeggibile che si sta rifacendo.
+  final String? alPostoDi;
+
+  /// Vero mentre la fotocamera è aperta o la foto si sta preparando.
+  final bool inArrivo;
+
+  /// Perché l'ultima cosa chiesta non è riuscita.
+  final String? errore;
+
+  Scatto con({
+    List<Pezzo>? pezzi,
+    int? scelto,
+    String? Function()? progetto,
+    bool? inArrivo,
+    String? Function()? errore,
+  }) => Scatto(
+    id: id,
+    pezzi: pezzi ?? this.pezzi,
+    scelto: scelto ?? this.scelto,
+    progetto: progetto == null ? this.progetto : progetto(),
+    alPostoDi: alPostoDi,
+    inArrivo: inArrivo ?? this.inArrivo,
+    errore: errore == null ? this.errore : errore(),
+  );
+}
+
+class ScattoNotifier extends Notifier<Scatto> {
+  @override
+  Scatto build() => Scatto(id: nuovoId());
+
+  /// Vero mentre si sta già chiedendo se buttarle via: un altro «indietro» non fa comparire una seconda domanda.
+  bool inDomanda = false;
+
+  /// Cambia quando si ricomincia: la foto di uno scatto già lasciato non deve comparire in quello dopo.
+  Object _giro = Object();
+
+  /// Con foto non ancora al sicuro, o mentre si aspetta la fotocamera, una versione nuova dell'app non ricarica la pagina.
+  void _metti(Scatto nuovo) {
+    state = nuovo;
+    segnaOccupato('scatto', nuovo.pezzi.isNotEmpty || nuovo.inArrivo);
+  }
+
+  /// Da un tocco: apre la fotocamera. Se c'erano foto non salvate si ritrovano quelle.
+  void comincia({String? progetto, String? alPostoDi}) {
+    if (state.pezzi.isNotEmpty) return;
+    _giro = Object();
+    _metti(Scatto(id: nuovoId(), progetto: progetto, alPostoDi: alPostoDi));
+    prendi(fotocamera: true);
+  }
+
+  /// Aggiunge un pezzo, o prende il posto di [alPosto]. Da chiamare dentro un tocco: la fotocamera si apre subito.
+  Future<void> prendi({required bool fotocamera, int? alPosto}) async {
+    final giro = _giro, arriva = ref.read(prendiFileProvider)(fotocamera: fotocamera);
+    _metti(state.con(inArrivo: true, errore: () => null));
+    FileScelto? file;
+    String? errore;
+    try {
+      file = await arriva;
+    } on ErroreFile catch (e) {
+      errore = e.messaggio;
+    } catch (_) {
+      errore = 'Non riesco a prendere la foto. Riprova.'; // qualcosa che nessuno aveva previsto: la pagina non resta ad aspettare
+    }
+    if (giro != _giro) return;
+    if (file == null) return _metti(state.con(inArrivo: false, errore: () => errore));
+    final pezzo = (file: file, fotocamera: fotocamera), pezzi = [...state.pezzi];
+    final posto = alPosto != null && alPosto < pezzi.length ? alPosto : pezzi.length;
+    posto < pezzi.length ? pezzi[posto] = pezzo : pezzi.add(pezzo);
+    _metti(state.con(pezzi: pezzi, scelto: posto, inArrivo: false));
+  }
+
+  void guarda(int quale) => _metti(state.con(scelto: quale));
+
+  void togli(int quale) {
+    final pezzi = [...state.pezzi]..removeAt(quale);
+    _metti(state.con(pezzi: pezzi, scelto: quale < pezzi.length ? quale : pezzi.length - 1, errore: () => null));
+  }
+
+  void scegliProgetto(String? id) => _metti(state.con(progetto: () => id));
+
+  /// Vero quando è al sicuro sul telefono: da lì in poi ci pensa la coda. Se non ci riesce lo dice, e le foto restano qui.
+  Future<bool> salva() async {
+    final s = state;
+    try {
+      await ref
+          .read(codaFotoProvider.notifier)
+          .aggiungi(s.id, [for (final p in s.pezzi) p.file], progetto: s.progetto, alPostoDi: s.alPostoDi);
+    } catch (e) {
+      _metti(state.con(errore: () => fraseErrore(e)));
+      return false;
+    }
+    svuota();
+    return true;
+  }
+
+  void svuota() {
+    _giro = Object();
+    _metti(Scatto(id: nuovoId()));
+  }
+}
+
+final scattoProvider = NotifierProvider<ScattoNotifier, Scatto>(ScattoNotifier.new);
+
+/// Apre la fotocamera, e sotto la pagina dove si vedrà la foto. Da chiamare dentro un tocco.
+void scatta(BuildContext context, {String? progetto, String? alPostoDi}) {
+  final app = ProviderScope.containerOf(context, listen: false);
+  app.read(scattoProvider.notifier).comincia(progetto: progetto, alPostoDi: alPostoDi);
+  context.push('/scatta');
+}
+
+/// Chiamata prima di lasciare «Scatta»: se ci sono foto non ancora al sicuro chiede. Vero se si può andare.
+Future<bool> lasciaScatto(BuildContext context) async {
+  final app = ProviderScope.containerOf(context, listen: false);
+  final quante = app.read(scattoProvider).pezzi.length, notifier = app.read(scattoProvider.notifier);
+  // Se è l'accesso a essere scaduto non si chiede niente: le foto restano, e si ritrovano dopo essere rientrati
+  if (app.read(sessioneProvider).value != null) {
+    if (quante > 0) {
+      if (notifier.inDomanda) return false;
+      notifier.inDomanda = true;
+      final via = await chiedi(
+        context,
+        domanda: quante == 1 ? 'Butti via la foto?' : 'Butti via le foto?',
+        spiegazione: 'Lo scontrino non è ancora salvato.',
+        si: 'Butta via',
+        no: quante == 1 ? 'Tienila' : 'Tienile',
+      );
+      notifier.inDomanda = false;
+      if (!via) return false;
+    }
+    notifier.svuota();
+  }
+  // Nella storia del browser la pagina lascia il posto a quella dopo: con «indietro» non si riapre, vuota
+  if (context.mounted) Router.neglect(context, () {});
+  return true;
+}

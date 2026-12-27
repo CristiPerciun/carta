@@ -14,13 +14,14 @@ WorkSpace/
 
 ```
 carta/
-├─ lib/               una cartella per argomento: spese, mese, progetti, accesso, profilo; comune/ è di tutti
+├─ lib/               una cartella per argomento: spese, mese, scontrini, progetti, ricorrenti, cerca, avvisi, accesso, profilo;
+│                     comune/ è di tutti
 ├─ test/
 ├─ assets/fonts/      i caratteri, dentro l'app: senza rete devono esserci
 ├─ compilata/        la versione pronta, quella che serve il Raspberry: la fa tool/costruisci.sh, a mano non si tocca
 ├─ web/
 │  ├─ index.html      la pagina attorno all'app: avvio, spazi dell'iPhone, quando passare a una versione nuova
-│  ├─ sw.js           conserva l'app nel telefono e scarica le versioni nuove
+│  ├─ sw.js           conserva l'app nel telefono, scarica le versioni nuove e mostra gli avvisi
 │  └─ icone/          fatte da tool/icona.svg
 └─ tool/
    ├─ costruisci.sh   compila e prepara la versione per il Raspberry
@@ -55,6 +56,16 @@ Poi `node tool/prova.mjs` la apre in Edge e controlla che parta, che stia dentro
 - **Due versioni non si mescolano.** I file stanno in cartelle con l'impronta nel nome (`codice-…`, `motore-…`), quindi un indirizzo non cambia mai contenuto. Il deposito vecchio si toglie quando nessuna pagina lo usa più.
 
 Il server deve servire la cartella così com'è, con `Cache-Control: no-cache`, `ETag` e i tipi giusti: senza `text/javascript` e `application/wasm` l'app non parte.
+
+## Che cosa si può fare senza rete
+
+**Si registra, non si amministra.** Le spese scritte e le foto degli scontrini si salvano sempre sul telefono (IndexedDB) e partono da sole appena si può: le spese da `lib/spese/archivio.dart`, le foto da `lib/scontrini/coda_foto.dart`, un pezzo alla volta e riprendendo da quello che manca. Rimandare la stessa cosa non crea doppioni: gli id li fa il telefono.
+
+Mese, progetti e ricorrenti mostrano gli ultimi dati visti, e lo dicono. Gli scontrini che si possono ancora rendere si riaprono anche in un negozio dove non c'è campo, con la scheda per la cassa. Tutto il resto vuole il server: se non risponde l'app lo dice, e quello che è scritto resta sulla pagina.
+
+## Gli avvisi
+
+Si accendono dal Profilo. Su iPhone arrivano solo all'app aggiunta alla Home, da iOS 16.4 in poi. Li manda il servizio, cifrati per quel telefono; `web/sw.js` li mostra, e toccandoli apre la pagina giusta. `lib/avvisi/` ricontrolla l'iscrizione a ogni avvio, perché il browser la può cambiare quando vuole.
 
 ## Niente richieste fuori
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:carta/comune/parti.dart';
 import 'package:carta/mese/mese_page.dart';
 import 'package:carta/spese/elenco_page.dart';
 import 'package:carta/spese/nuova_page.dart';
@@ -53,6 +54,17 @@ void main() {
     await tocca(tester, find.bySemanticsLabel('Cerca'));
     await tocca(tester, find.bySemanticsLabel('Mese'));
     expect(tester.getTopLeft(find.text('Ultime spese')), prima);
+  });
+
+  testWidgets('la frase in basso di prima non copre il pulsante della pagina che si apre', (tester) async {
+    schermo(tester, const Size(390, 844));
+    await apri(tester);
+    avvisa(ScaffoldMessenger.of(tester.element(find.byType(MesePage))), 'Nuovo progetto: Soffitta');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Nuovo progetto: Soffitta'), findsOneWidget);
+    await tocca(tester, find.text('Scrivi'));
+    expect(find.byType(NuovaPage), findsOneWidget);
+    expect(find.text('Nuovo progetto: Soffitta'), findsNothing);
   });
 
   testWidgets('«Nuova spesa» si apre sopra la parte dove si è, e chiudendola si resta lì', (tester) async {

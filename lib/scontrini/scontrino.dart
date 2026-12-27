@@ -1,0 +1,346 @@
+// Uno scontrino com'è sul server. I nomi dei campi sono quelli di carta-sv/API.md, nel repository sv_home.
+import 'package:flutter/foundation.dart';
+
+import '../comune/giorno.dart';
+import '../spese/spesa.dart';
+
+enum StatoScontrino {
+  daLeggere('da_leggere'),
+  letto('letto'),
+  confermato('confermato'),
+  illeggibile('illeggibile'),
+  scartato('scartato');
+
+  const StatoScontrino(this.codice);
+
+  final String codice;
+
+  static StatoScontrino? da(Object? codice) => values.where((s) => s.codice == codice).firstOrNull;
+}
+
+/// Chi l'ha letto: ancora nessuno, l'AI, o nessuno perché va compilato a mano.
+enum Lettura { attesa, ai, mano }
+
+/// Come è andato un controllo. [manca]: non si può dire.
+enum Esito { bene, male, manca }
+
+@immutable
+class Controllo {
+  const Controllo(this.chiave, this.esito, this.frase, {this.altro});
+
+  factory Controllo.daJson(Map<String, dynamic> j) => Controllo(
+    j['chiave'] as String,
+    Esito.values.asNameMap()[j['esito']] ?? Esito.manca,
+    j['frase'] as String,
+    altro: j['altro'] as String?,
+  );
+
+  /// somma, codice, doppione, partita_iva, data
+  final String chiave;
+  final Esito esito;
+  final String frase;
+
+  /// Per un doppione, l'id di quello già registrato.
+  final String? altro;
+}
+
+@immutable
+class VoceIva {
+  const VoceIva({required this.aliquota, this.imponibile, this.imposta});
+
+  factory VoceIva.daJson(Map<String, dynamic> j) =>
+      VoceIva(aliquota: '${j['aliquota']}', imponibile: j['imponibile'] as int?, imposta: j['imposta'] as int?);
+
+  /// «22», «10», oppure un codice come «N2».
+  final String aliquota;
+  final int? imponibile, imposta;
+
+  /// «22%», «N2»
+  String get detta => RegExp(r'^\d').hasMatch(aliquota) ? '$aliquota%' : aliquota;
+
+  Map<String, dynamic> toJson() => {'aliquota': aliquota, 'imponibile': imponibile, 'imposta': imposta};
+}
+
+/// Una riga dello scontrino. Le quantità sono in millesimi: 2000 sono due pezzi, 1500 un chilo e mezzo.
+@immutable
+class Articolo {
+  const Articolo({
+    required this.riga,
+    required this.descrizione,
+    this.quantita = 1000,
+    this.prezzo,
+    this.sconto = 0,
+    required this.importo,
+    this.iva,
+    this.resi = 0,
+    this.dubbio,
+    this.parte = 0,
+  });
+
+  /// [parti] sono gli id delle spese dello scontrino, nell'ordine in cui si mostrano.
+  factory Articolo.daJson(Map<String, dynamic> j, [List<String> parti = const []]) => Articolo(
+    riga: j['riga'] as int,
+    descrizione: j['descrizione'] as String? ?? '',
+    quantita: j['quantita'] as int? ?? 1000,
+    prezzo: j['prezzo'] as int?,
+    sconto: j['sconto'] as int? ?? 0,
+    importo: j['importo'] as int? ?? 0,
+    iva: j['iva'] as String?,
+    resi: j['resi'] as int? ?? 0,
+    dubbio: j['dubbio'] as String?,
+    parte: switch (parti.indexOf(j['spesa'] as String? ?? '')) {
+      < 0 => 0,
+      final i => i,
+    },
+  );
+
+  /// Il suo posto nello scontrino, che è anche il suo nome: non cambia correggendolo.
+  final int riga;
+  final String descrizione;
+  final int quantita;
+
+  /// Di uno.
+  final int? prezzo;
+  final int sconto;
+
+  /// Di tutta la riga, già scontato.
+  final int importo;
+  final String? iva;
+
+  /// Quanti ne sono già stati resi, in millesimi.
+  final int resi;
+
+  /// Perché si legge male, o null.
+  final String? dubbio;
+
+  /// In quale delle due parti sta, se lo scontrino è diviso.
+  final int parte;
+
+  /// Quanti se ne possono ancora rendere. Della riga di uno sconto niente.
+  int get restano => importo > 0 && quantita > resi ? quantita - resi : 0;
+
+  Articolo con({
+    String? descrizione,
+    int? quantita,
+    int? prezzo,
+    int? sconto,
+    int? importo,
+    String? Function()? dubbio,
+    int? parte,
+  }) => Articolo(
+    riga: riga,
+    descrizione: descrizione ?? this.descrizione,
+    quantita: quantita ?? this.quantita,
+    prezzo: prezzo ?? this.prezzo,
+    sconto: sconto ?? this.sconto,
+    importo: importo ?? this.importo,
+    iva: iva,
+    resi: resi,
+    dubbio: dubbio == null ? this.dubbio : dubbio(),
+    parte: parte ?? this.parte,
+  );
+
+  /// Quello che si manda con la conferma.
+  Map<String, dynamic> corpo() => {
+    'riga': riga,
+    'descrizione': descrizione,
+    'quantita': quantita,
+    'prezzo': prezzo,
+    'sconto': sconto,
+    'importo': importo,
+    'iva': iva,
+    'parte': parte,
+  };
+}
+
+@immutable
+class FotoScontrino {
+  const FotoScontrino(this.id, this.tipo);
+
+  factory FotoScontrino.daJson(Map<String, dynamic> j) => FotoScontrino(j['id'] as String, j['tipo'] as String);
+
+  final String id, tipo;
+
+  bool get pdf => tipo == 'application/pdf';
+}
+
+/// Quello che non si sa è null: negli scontrini letti male, o da compilare, può mancare tutto.
+@immutable
+class Scontrino {
+  const Scontrino({
+    required this.id,
+    this.stato = StatoScontrino.letto,
+    this.lettura = Lettura.ai,
+    this.errore,
+    this.modificato = 0,
+    this.nome,
+    this.indirizzo,
+    this.partitaIva,
+    this.matricola,
+    this.data,
+    this.ora,
+    this.numero,
+    this.totale,
+    this.pagamento,
+    this.iva = const [],
+    this.codiceFiscale,
+    this.codiceLotteria,
+    this.progetto,
+    this.categoria,
+    this.ambito,
+    this.detrazione = false,
+    this.nota = '',
+    this.giorniReso,
+    this.resoEntro,
+    this.resoChiuso = false,
+    this.articoli = const [],
+    this.foto = const [],
+    this.controlli = const [],
+    this.spese = const [],
+  });
+
+  factory Scontrino.daJson(Map<String, dynamic> j) {
+    List<T> elenco<T>(String chiave, T Function(Map<String, dynamic>) leggi) => [
+      for (final x in j[chiave] as List<dynamic>? ?? const []) leggi(x as Map<String, dynamic>),
+    ];
+    final spese = elenco('spese', Spesa.daJson);
+    final parti = [
+      for (final s in spese)
+        if (s.rimborsoDi == null) s.id,
+    ];
+    return Scontrino(
+      id: j['id'] as String,
+      stato: StatoScontrino.da(j['stato']) ?? StatoScontrino.letto,
+      lettura: Lettura.values.asNameMap()[j['lettura']] ?? Lettura.ai,
+      errore: _testo(j['errore']),
+      modificato: j['modificato'] as int? ?? 0,
+      nome: _testo(j['nome']),
+      indirizzo: _testo(j['indirizzo']),
+      partitaIva: _testo(j['partita_iva']),
+      matricola: _testo(j['matricola']),
+      data: _data(j['data']),
+      ora: _testo(j['ora']),
+      numero: _testo(j['numero']),
+      totale: j['totale'] as int?,
+      pagamento: Pagamento.values.asNameMap()[j['pagamento']],
+      iva: elenco('iva', VoceIva.daJson),
+      codiceFiscale: _testo(j['codice_fiscale']),
+      codiceLotteria: _testo(j['codice_lotteria']),
+      progetto: j['progetto'] as String?,
+      categoria: j['categoria'] as String?,
+      ambito: Ambito.values.asNameMap()[j['ambito']],
+      detrazione: j['detrazione'] as bool? ?? false,
+      nota: j['nota'] as String? ?? '',
+      giorniReso: j['giorni_reso'] as int?,
+      resoEntro: _data(j['reso_entro']),
+      resoChiuso: j['reso_chiuso'] as bool? ?? false,
+      articoli: elenco('articoli', (a) => Articolo.daJson(a, parti)),
+      foto: elenco('foto', FotoScontrino.daJson),
+      controlli: elenco('controlli', Controllo.daJson),
+      spese: spese,
+    );
+  }
+
+  final String id;
+  final StatoScontrino stato;
+  final Lettura lettura;
+
+  /// Perché la lettura non è riuscita, con la frase del server.
+  final String? errore;
+  final int modificato;
+
+  /// Il negozio, com'è scritto sullo scontrino.
+  final String? nome;
+  final String? indirizzo, partitaIva, matricola;
+  final DateTime? data;
+
+  /// «11:42»
+  final String? ora;
+
+  /// Chiusura e progressivo: «0412-0087».
+  final String? numero;
+  final int? totale;
+  final Pagamento? pagamento;
+  final List<VoceIva> iva;
+  final String? codiceFiscale, codiceLotteria;
+  final String? progetto, categoria;
+  final Ambito? ambito;
+  final bool detrazione;
+  final String nota;
+  final int? giorniReso;
+
+  /// L'ultimo giorno per il reso, e vero se si è detto «Lascia stare».
+  final DateTime? resoEntro;
+  final bool resoChiuso;
+
+  final List<Articolo> articoli;
+  final List<FotoScontrino> foto;
+  final List<Controllo> controlli;
+
+  /// Quelle nate da qui, rimborsi compresi. Vuoto finché non è confermato.
+  final List<Spesa> spese;
+
+  /// Le spese e i rimborsi, separati: una spesa per progetto, un rimborso per ogni reso.
+  Iterable<Spesa> get spesePiene => spese.where((s) => s.rimborsoDi == null);
+  Iterable<Spesa> get rimborsi => spese.where((s) => s.rimborsoDi != null);
+
+  /// Quanto è costato davvero, tolti i rimborsi.
+  int get netto => spese.isEmpty ? totale ?? 0 : spese.fold(0, (somma, s) => somma + s.importo);
+
+  Controllo? controllo(String chiave) => controlli.where((c) => c.chiave == chiave).firstOrNull;
+
+  /// Lo stesso scontrino, corretto. Quello che si può anche togliere passa da una funzione: `nome: () => null`.
+  Scontrino con({
+    String? Function()? nome,
+    String? Function()? indirizzo,
+    String? Function()? partitaIva,
+    String? Function()? matricola,
+    DateTime? Function()? data,
+    String? Function()? ora,
+    String? Function()? numero,
+    int? Function()? totale,
+    Pagamento? Function()? pagamento,
+    List<VoceIva>? iva,
+    String? Function()? codiceFiscale,
+    String? Function()? codiceLotteria,
+    String? Function()? categoria,
+    Ambito? Function()? ambito,
+    bool? detrazione,
+    String? nota,
+    int? Function()? giorniReso,
+    List<Articolo>? articoli,
+  }) => Scontrino(
+    id: id,
+    stato: stato,
+    lettura: lettura,
+    errore: errore,
+    modificato: modificato,
+    nome: nome == null ? this.nome : nome(),
+    indirizzo: indirizzo == null ? this.indirizzo : indirizzo(),
+    partitaIva: partitaIva == null ? this.partitaIva : partitaIva(),
+    matricola: matricola == null ? this.matricola : matricola(),
+    data: data == null ? this.data : data(),
+    ora: ora == null ? this.ora : ora(),
+    numero: numero == null ? this.numero : numero(),
+    totale: totale == null ? this.totale : totale(),
+    pagamento: pagamento == null ? this.pagamento : pagamento(),
+    iva: iva ?? this.iva,
+    codiceFiscale: codiceFiscale == null ? this.codiceFiscale : codiceFiscale(),
+    codiceLotteria: codiceLotteria == null ? this.codiceLotteria : codiceLotteria(),
+    progetto: progetto,
+    categoria: categoria == null ? this.categoria : categoria(),
+    ambito: ambito == null ? this.ambito : ambito(),
+    detrazione: detrazione ?? this.detrazione,
+    nota: nota ?? this.nota,
+    giorniReso: giorniReso == null ? this.giorniReso : giorniReso(),
+    resoEntro: resoEntro,
+    resoChiuso: resoChiuso,
+    articoli: articoli ?? this.articoli,
+    foto: foto,
+    controlli: controlli,
+    spese: spese,
+  );
+
+  static String? _testo(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
+  static DateTime? _data(Object? v) => v is String ? daIso(v) : null;
+}

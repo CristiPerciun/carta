@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:carta/accesso/accesso_page.dart';
 import 'package:carta/comune/giorno.dart';
 import 'package:carta/comune/rete.dart';
@@ -9,11 +10,15 @@ import 'package:carta/mese/mese.dart';
 import 'package:carta/mese/mese_page.dart';
 import 'package:carta/mese/riquadri.dart';
 import 'package:carta/progetti/progetto.dart';
+import 'package:carta/ricorrenti/ricorrenti_page.dart';
+import 'package:carta/scontrini/scatta_page.dart';
+import 'package:carta/scontrini/scontrino.dart';
 import 'package:carta/spese/avvio.dart';
 import 'package:carta/spese/coda.dart';
 import 'package:carta/spese/correggi_page.dart';
 import 'package:carta/spese/elenco_page.dart';
 import 'package:carta/spese/nuova_page.dart';
+import 'package:carta/spese/spesa.dart';
 
 import 'attrezzi.dart';
 
@@ -160,20 +165,21 @@ void main() {
   });
 
   group('i tocchi:', () {
-    testWidgets('Scatta dice che arriva più avanti, e porta a scrivere', (tester) async {
+    testWidgets('Scatta porta alla pagina della foto', (tester) async {
       schermo(tester, const Size(390, 844));
       await apri(tester);
       await tocca(tester, find.text('Scatta'));
-      expect(find.text('Lo scatto arriva con gli scontrini. Per ora scrivila.'), findsOneWidget);
-      await foto(tester, 'mese/10 scatta 390x844');
-      await tocca(tester, find.descendant(of: find.byType(SnackBar), matching: find.text('Scrivi')));
-      expect(find.byType(NuovaPage), findsOneWidget);
+      expect(find.byType(ScattaPage), findsOneWidget);
+      expect(indirizzoDi(tester), '/scatta');
     });
 
     testWidgets('la frase in basso se ne va da sola', (tester) async {
       schermo(tester, const Size(390, 844));
       await apri(tester);
-      await tocca(tester, find.text('Scatta'));
+      await tocca(tester, find.text('Scrivi'));
+      await tester.enterText(find.byType(TextField), 'bar 3,20');
+      await assesta(tester);
+      await tocca(tester, find.text('Salva la spesa'));
       expect(find.byType(SnackBar), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await assesta(tester);
@@ -207,18 +213,85 @@ void main() {
       await tocca(tester, find.bySemanticsLabel('Chiudi'));
 
       await tocca(tester, find.text('Bagno'));
+      expect(indirizzoDi(tester), '/progetti/bagno', reason: 'il progetto che si vede nel riquadro');
+    });
+
+    testWidgets("senza un progetto in corso il riquadro porta all'elenco", (tester) async {
+      schermo(tester, const Size(390, 844));
+      await apri(tester, dati: con([garage, terrazzo]));
+      await tocca(tester, find.text('Nessuno in corso'));
       expect(indirizzoDi(tester), '/progetti');
     });
 
-    testWidgets('le righe che aspettano dicono quando si potrà', (tester) async {
+    testWidgets('ogni riga che aspetta porta dove la si sistema', (tester) async {
       schermo(tester, const Size(390, 844));
+      for (final (riga, indirizzo) in const [('Tecnomat', '/scontrino/s'), ('Piastrelle', '/scontrino/p/spesa')]) {
+        await apri(tester);
+        await tocca(tester, find.text(riga));
+        expect(indirizzoDi(tester), indirizzo);
+        await tester.pumpWidget(const SizedBox());
+      }
       await apri(tester);
-      await tocca(tester, find.text('Tecnomat'));
-      expect(find.text('Gli scontrini si confermano da una delle prossime versioni.'), findsOneWidget);
-      await tocca(tester, find.text('Luce'));
-      expect(find.text('Le scadenze arrivano con le ricorrenti. Per ora scrivi la spesa.'), findsOneWidget);
-      await tocca(tester, find.text('Piastrelle'));
-      expect(find.text('I resi arrivano con gli scontrini.'), findsOneWidget);
+      await tester.ensureVisible(find.text('Luce'));
+      await tester.pumpAndSettle();
+      final router = GoRouter.of(tester.element(find.text('Luce')));
+      await tester.tap(find.text('Luce'));
+      // Si guarda subito: la pagina delle ricorrenti porta in vista quell'importo e toglie la domanda dall'indirizzo
+      expect(router.routeInformationProvider.value.uri.toString(), '/ricorrenti?scrivi=l');
+      await assesta(tester);
+      expect(find.byType(RicorrentiPage), findsOneWidget);
+    });
+
+    testWidgets('una spesa nata da uno scontrino apre lo scontrino, e il suo rimborso pure', (tester) async {
+      schermo(tester, const Size(390, 844));
+      final nata = Spesa.daJson({...spesa('n', 'Tecnomat', 8430).toJson(), 'scontrino': 's'});
+      final resa = Spesa.daJson({...spesa('r', 'Reso Tecnomat', -2200, rimborsoDi: 'n').toJson(), 'scontrino': 's'});
+      for (final riga in ['Tecnomat', 'Reso Tecnomat']) {
+        await apri(
+          tester,
+          mese: AsyncData(VistaMese(mese: gennaio, spese: [resa, nata], totale: 6230)),
+        );
+        expect(find.text('Ieri · alimentari · rimborso'), findsOneWidget);
+        await tocca(tester, find.text(riga));
+        expect(indirizzoDi(tester), '/scontrino/s/spesa');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('R10: finché uno scontrino si legge si riguarda il mese, qualche volta subito e poi di rado', (
+      tester,
+    ) async {
+      schermo(tester, const Size(390, 844));
+      final letti = <AnnoMese>[];
+      Attesa inLettura(StatoScontrino stato) =>
+          Attesa(tipo: TipoAttesa.scontrino, id: 's', titolo: 'Scontrino', stato: stato);
+      await apri(
+        tester,
+        mese: AsyncData(mese(aspetta: [inLettura(StatoScontrino.daLeggere)])),
+        aggiorna: (m) async => letti.add(m),
+      );
+      expect(find.text('Foto arrivata, la sto leggendo'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 3));
+      expect(letti, [gennaio, gennaio]);
+      await tester.pump(const Duration(minutes: 10));
+      expect(letti.length, lessThan(12));
+
+      // con un'altra pagina davanti non lo guarda nessuno
+      final finora = letti.length;
+      await tocca(tester, find.text('Scrivi'));
+      await tester.pump(const Duration(minutes: 30));
+      expect(letti.length, finora);
+
+      await tester.pumpWidget(const SizedBox());
+      letti.clear();
+      await apri(
+        tester,
+        mese: AsyncData(mese(aspetta: [inLettura(StatoScontrino.letto)])),
+        aggiorna: (m) async => letti.add(m),
+      );
+      await tester.pump(const Duration(minutes: 10));
+      expect(letti, isEmpty, reason: 'non c\'è niente da seguire');
     });
 
     testWidgets('tirando giù si rilegge il mese', (tester) async {
@@ -355,6 +428,11 @@ void main() {
       String frase(TipoAttesa tipo, [DateTime? data, int? importo]) => fraseAttesa(a(tipo, data, importo), oggi);
 
       expect(frase(TipoAttesa.scontrino, oggi, 8430), 'Scontrino letto, da confermare');
+      expect(frase(TipoAttesa.scontrino, oggi), 'Scontrino da compilare');
+      String aChePunto(StatoScontrino stato) =>
+          fraseAttesa(Attesa(tipo: TipoAttesa.scontrino, id: 'x', titolo: 'X', stato: stato), oggi);
+      expect(aChePunto(StatoScontrino.daLeggere), 'Foto arrivata, la sto leggendo');
+      expect(aChePunto(StatoScontrino.illeggibile), 'Non si legge: rifalla, o compilalo a mano');
       expect(frase(TipoAttesa.scadenza, DateTime(2027, 1, 20)), "Scade il 20, scrivi l'importo");
       expect(frase(TipoAttesa.scadenza, oggi), "Scade oggi, scrivi l'importo");
       expect(frase(TipoAttesa.scadenza, DateTime(2027, 1, 17)), "Scade domani, scrivi l'importo");

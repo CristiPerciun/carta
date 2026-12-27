@@ -4,14 +4,26 @@ import 'package:carta/accesso/accesso_page.dart';
 import 'package:carta/comune/rete.dart';
 import 'package:carta/profilo/profilo_sheet.dart';
 import 'package:carta/profilo/stato_server.dart';
+import 'package:carta/scontrini/coda_foto.dart';
 import 'package:carta/spese/coda.dart';
 
 import 'attrezzi.dart';
 
+class FintaCodaFoto extends CodaFotoNotifier {
+  FintaCodaFoto(this.quante);
+
+  final int quante;
+
+  @override
+  List<FotoInCoda> build() => [
+    for (var i = 0; i < quante; i++) FotoInCoda(n: i, id: 'f$i', tipi: const ['image/jpeg'], modificato: 1),
+  ];
+}
+
 void main() {
   final stati = <String, Future<StatoServer> Function()>{
     'copia in ordine': () async => statoBuono,
-    'copia mai attivata': () async => const StatoServer(versione: '0.1.0'),
+    'copia mai attivata, scontrini a mano': () async => const StatoServer(versione: '0.1.0', lettura: false),
     'copia con un problema': () async => StatoServer(
       versione: '0.1.0',
       copiaAttiva: true,
@@ -56,7 +68,9 @@ void main() {
       const StatoServer(),
       'La copia di sicurezza non è attiva',
       allarme: true,
-      frasi: ['I dati stanno solo sulla scheda del Raspberry.'],
+      frasi: [
+        'I dati stanno solo sulla scheda del Raspberry: se si rompe si perdono. Per accenderla serve un posto nel cloud.',
+      ],
     );
     dice(
       const StatoServer(copiaAttiva: true),
@@ -105,5 +119,44 @@ void main() {
     await tocca(tester, find.text('Esci'));
     await tocca(tester, find.text('Esci lo stesso'));
     expect(find.byType(AccessoPage), findsOneWidget);
+  });
+
+  test('A6 · quello che non è ancora partito, detto a parole', () {
+    expect(nonPartite(1, 0), 'Una spesa non è ancora partita');
+    expect(nonPartite(2, 0), '2 spese non sono ancora partite');
+    expect(nonPartite(0, 1), 'Uno scontrino non è ancora partito');
+    expect(nonPartite(0, 3), '3 scontrini non sono ancora partiti');
+    expect(nonPartite(1, 1), 'Una spesa e uno scontrino non sono ancora partiti');
+    expect(nonPartite(2, 1), '2 spese e uno scontrino non sono ancora partiti');
+  });
+
+  testWidgets('A6 · si avvisa anche per le foto degli scontrini', (tester) async {
+    schermo(tester, const Size(390, 844));
+    await apri(tester, inoltre: [codaFotoProvider.overrideWith(() => FintaCodaFoto(1))]);
+    await tocca(tester, find.bySemanticsLabel('Profilo'));
+    await tocca(tester, find.text('Esci'));
+    expect(find.text('Uno scontrino non è ancora partito'), findsOneWidget);
+    expect(find.text('Resta su questo telefono e parte quando rientri con lo stesso account.'), findsOneWidget);
+    await tocca(tester, find.text('Resta'));
+    expect(find.text('Esci'), findsOneWidget);
+  });
+
+  testWidgets('R7 · che gli scontrini si compilano a mano si dice solo se il server lo dice', (tester) async {
+    schermo(tester, const Size(390, 844));
+    for (final (lettura, siDice) in [(false, true), (true, false), (null, false)]) {
+      await apri(
+        tester,
+        stato: () async => StatoServer(versione: '0.1.0', copiaAttiva: true, lettura: lettura),
+      );
+      await tocca(tester, find.bySemanticsLabel('Profilo'));
+      expect(find.text('Gli scontrini si compilano a mano'), siDice ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  test('lo stato si legge anche da un servizio che non parla ancora di lettura', () {
+    const copia = {'attiva': false, 'dove': null, 'ultima': null, 'byte': 0, 'copie': 0, 'prova': null, 'errore': null};
+    expect(StatoServer.daJson({'versione': '0.1.0', 'copia': copia}).lettura, isNull);
+    expect(StatoServer.daJson({'versione': '0.1.0', 'copia': copia, 'lettura': false}).lettura, isFalse);
   });
 }

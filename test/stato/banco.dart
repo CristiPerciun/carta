@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -140,6 +141,10 @@ class ServerFinto {
   /// Quante volte una spesa è davvero cambiata sul server.
   var cambiamenti = 0;
 
+  /// Le parti del server che stanno accanto alle loro prove, come gli scontrini (test/scontrini/server_scontrini.dart).
+  /// Null: non è affar loro.
+  final parti = <http.Response? Function(http.Request richiesta, String dove)>[];
+
   late final http.Client client = MockClient(_rispondi);
 
   void mettiSpesa(Spesa s) {
@@ -225,6 +230,9 @@ class ServerFinto {
       if (rifiuta[id] case final frase?) return _json({'detail': frase}, 400);
       if (r.method == 'DELETE') return _togli(id);
       return _salva(id, jsonDecode(r.body) as Map<String, dynamic>);
+    }
+    for (final parte in parti) {
+      if (parte(r, dove) case final risposta?) return risposta;
     }
     return _json({'detail': 'Non trovato'}, 404);
   }
@@ -338,7 +346,7 @@ class DepositoCapriccioso extends DepositoMemoria {
 
 /// L'app aperta su un telefono, o in una scheda del browser.
 class Telefono {
-  Telefono(this.server, {DepositoCapriccioso? deposito, bool entrato = true})
+  Telefono(this.server, {DepositoCapriccioso? deposito, bool entrato = true, this.inoltre = const []})
     : deposito = deposito ?? DepositoCapriccioso() {
     if (entrato) {
       this.deposito.voci.putIfAbsent(
@@ -352,6 +360,9 @@ class Telefono {
   final ServerFinto server;
   final DepositoCapriccioso deposito;
   final risveglio = StreamController<void>.broadcast();
+
+  /// Quello che serve solo a una parte, e sta accanto alle sue prove.
+  final List<Override> inoltre;
   bool _chiuso = false;
 
   late final c = ProviderContainer(
@@ -360,6 +371,7 @@ class Telefono {
       depositoProvider.overrideWithValue(deposito),
       oraProvider.overrideWithValue(server.adesso),
       risveglioProvider.overrideWithValue(risveglio.stream),
+      ...inoltre,
     ],
   );
 

@@ -7,6 +7,7 @@ import 'package:carta/comune/rete.dart';
 import 'package:carta/mese/mese.dart';
 import 'package:carta/spese/coda.dart';
 import 'package:carta/spese/correggi_page.dart';
+import 'package:carta/spese/spesa.dart';
 
 import 'attrezzi.dart';
 
@@ -154,6 +155,25 @@ void main() {
     expect(indirizzoDi(tester), '/spesa/2027-01/farmacia');
     await tocca(tester, find.bySemanticsLabel('Chiudi'));
     expect(indirizzoDi(tester), indirizzo);
+  });
+
+  testWidgets('se è nata da uno scontrino si apre lo scontrino, e un rimborso si riconosce', (tester) async {
+    schermo(tester, const Size(390, 844));
+    final nata = Spesa.daJson({...spesa('n', 'Tecnomat', 8430).toJson(), 'scontrino': 's'});
+    final resa = Spesa.daJson({...spesa('r', 'Reso Tecnomat', -2200, rimborsoDi: 'n').toJson(), 'scontrino': 's'});
+    await apri(
+      tester,
+      indirizzo: indirizzo,
+      mese: AsyncData(VistaMese(mese: gennaio, spese: [resa, nata], totale: 6230)),
+    );
+    expect(find.text('Alimentari · rimborso'), findsOneWidget);
+    expect(find.text('−22,00'), findsOneWidget);
+    await foto(tester, 'elenco/09 un rimborso 390x844');
+    await tocca(tester, find.text('Reso Tecnomat'));
+    expect(indirizzoDi(tester), '/scontrino/s/spesa');
+    await tocca(tester, find.bySemanticsLabel('Indietro'));
+    await tocca(tester, find.text('Tecnomat'));
+    expect(indirizzoDi(tester), '/scontrino/s/spesa');
   });
 
   testWidgets('tirando giù si rilegge questo mese', (tester) async {

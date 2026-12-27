@@ -233,12 +233,26 @@ class PulsanteIcona extends StatelessWidget {
 
 /// Il pulsante grande. [primario] è l'azione della pagina, chiaro; l'altro ha solo il bordo.
 class Pulsante extends StatelessWidget {
-  const Pulsante(this.scritta, {super.key, required this.onTap, this.primario = true, this.alto = 48});
+  const Pulsante(
+    this.scritta, {
+    super.key,
+    required this.onTap,
+    this.primario = true,
+    this.alto = 48,
+    this.icona,
+    this.stretto = false,
+  });
 
   final String scritta;
   final VoidCallback? onTap;
   final bool primario;
   final double alto;
+
+  /// Davanti alla scritta, se serve.
+  final Icone? icona;
+
+  /// Per due pulsanti accanto dentro un riquadro: la scritta è appena più piccola e arriva più vicino ai bordi.
+  final bool stretto;
 
   @override
   Widget build(BuildContext context) => Opacity(
@@ -252,16 +266,182 @@ class Pulsante extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: alto, minWidth: double.infinity),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: stretto ? 8 : 16, vertical: 8),
           child: Center(
             heightFactor: 1,
-            child: Text(
-              scritta,
-              textAlign: TextAlign.center,
-              style: Stile.testo(16, colore: primario ? Sistem.suAzione : Sistem.forte, peso: FontWeight.w500),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icona != null) ...[
+                  Icona(icona!, colore: primario ? Sistem.suAzione : Sistem.forte),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    scritta,
+                    textAlign: TextAlign.center,
+                    style: Stile.testo(
+                      stretto ? 15 : 16,
+                      colore: primario ? Sistem.suAzione : Sistem.forte,
+                      peso: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// Una scritta piccola e sottolineata, che si tocca: «Aggiungi».
+class Sottolineata extends StatelessWidget {
+  const Sottolineata(this.scritta, {super.key});
+
+  final String scritta;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: Sistem.bordoForte)),
+    ),
+    child: Text(scritta, style: Stile.testo(13, colore: Sistem.forte)),
+  );
+}
+
+/// Il nome di una parte della pagina, con un'azione a destra se serve: «Spese» e «Aggiungi».
+class Titoletto extends StatelessWidget {
+  const Titoletto(this.scritta, {super.key, this.azione, this.onAzione, this.sopra = 20});
+
+  final String scritta;
+  final String? azione;
+  final VoidCallback? onAzione;
+
+  /// Lo spazio che lo stacca da quello che viene prima.
+  final double sopra;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: 26 + sopra),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(4, sopra, 4, 8),
+            child: Semantics(header: true, child: Text(scritta, style: Stile.titolo(16))),
+          ),
+        ),
+        if (azione != null)
+          Premibile(
+            onTap: onAzione,
+            raggio: 6,
+            child: Container(
+              // La scritta è piccola, il posto da toccare no
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              alignment: Alignment.bottomRight,
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 6.5),
+              child: Sottolineata(azione!),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Una scelta tra poche, tutte in vista. Quella presa è chiara.
+class Pillola extends StatelessWidget {
+  const Pillola(this.scritta, {super.key, required this.scelta, required this.onTap, this.fondo = Sistem.riquadro});
+
+  final String scritta;
+  final bool scelta;
+  final VoidCallback? onTap;
+
+  /// Quando non è scelta. Su un foglio, che ha già questo colore, ne serve un altro.
+  final Color fondo;
+
+  @override
+  Widget build(BuildContext context) => Premibile(
+    onTap: onTap,
+    selezionato: scelta,
+    fondo: scelta ? Sistem.azione : fondo,
+    fondoSopra: scelta ? Sistem.azioneSopra : null,
+    fondoPremuto: scelta ? Sistem.azionePremuta : null,
+    raggio: 999,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(scritta, style: Stile.testo(14, colore: scelta ? Sistem.suAzione : Sistem.testo)),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Il nome a sinistra e il valore a destra: toccandola si cambia.
+class RigaValore extends StatelessWidget {
+  const RigaValore(this.nome, this.valore, {super.key, required this.onTap, this.icona = Icone.scegli});
+
+  final String nome, valore;
+  final VoidCallback? onTap;
+  final Icone icona;
+
+  @override
+  Widget build(BuildContext context) => Premibile(
+    onTap: onTap,
+    raggio: 0,
+    anelloDentro: true,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 50),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: Row(
+          children: [
+            Text(nome, style: Stile.testo(14, colore: Sistem.tenue)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                valore,
+                textAlign: TextAlign.end,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: Stile.testo(14),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Icona(icona, lato: 16),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Acceso o spento. È solo il disegno: si tocca tutta la riga che lo contiene, che dice anche di che cosa si parla.
+class Interruttore extends StatelessWidget {
+  const Interruttore({super.key, required this.acceso});
+
+  final bool acceso;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: durata(context, Sistem.normale),
+    curve: Sistem.curva,
+    width: 38,
+    height: 22,
+    padding: const EdgeInsets.all(3),
+    alignment: acceso ? Alignment.centerRight : Alignment.centerLeft,
+    decoration: BoxDecoration(color: acceso ? Sistem.azione : Sistem.n700, borderRadius: BorderRadius.circular(999)),
+    child: const SizedBox.square(
+      dimension: 16,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: Sistem.riquadro, shape: BoxShape.circle),
       ),
     ),
   );
@@ -359,16 +539,33 @@ class DopoUnAttimo extends StatelessWidget {
   );
 }
 
+/// Quando il contenuto cambia misura, il resto della pagina gli fa posto piano: non salta. Chi ha chiesto meno movimento lo
+/// vede subito dove deve stare: AnimatedSize con una durata zero si romperebbe.
+class FaPosto extends StatelessWidget {
+  const FaPosto({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : AnimatedSize(duration: Sistem.normale, curve: Sistem.curva, alignment: Alignment.topCenter, child: child);
+}
+
 /// Un foglio che sale dal basso, con il titolo e la crocetta. Sta sopra la barra, e sopra la tastiera quando c'è.
+/// [chiede]: il contenuto ha un [PopScope] che può non voler chiudere. Allora non lo si chiude trascinandolo, che non
+/// passerebbe da lì.
 Future<T?> apriFoglio<T>(
   BuildContext context, {
   required String titolo,
   required WidgetBuilder contenuto,
   EdgeInsets margini = const EdgeInsets.fromLTRB(20, 4, 20, 20),
+  bool chiede = false,
 }) => showModalBottomSheet<T>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
+  enableDrag: !chiede,
   useSafeArea: true,
   backgroundColor: Sistem.riquadro,
   barrierColor: Colors.black54,
@@ -393,7 +590,11 @@ Future<T?> apriFoglio<T>(
               Expanded(
                 child: Semantics(header: true, child: Text(titolo, style: Stile.titolo(18))),
               ),
-              PulsanteIcona(Icone.chiudi, etichetta: 'Chiudi', onTap: () => Navigator.pop(context)),
+              PulsanteIcona(
+                Icone.chiudi,
+                etichetta: 'Chiudi',
+                onTap: () => chiede ? Navigator.maybePop(context) : Navigator.pop(context),
+              ),
             ],
           ),
         ),
@@ -459,3 +660,9 @@ void avvisa(ScaffoldMessengerState messaggero, String frase, {String? azione, Vo
       ),
     );
 }
+
+/// Toglie la frase in basso rimasta dalla pagina di prima. Da chiamare nell'initState di una pagina che in fondo ha il suo
+/// pulsante: se no per qualche secondo lo coprirebbe.
+void senzaFrasi(BuildContext context) => WidgetsBinding.instance.addPostFrameCallback((_) {
+  if (context.mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+});

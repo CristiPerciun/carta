@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:carta/accesso/sessione.dart';
@@ -228,7 +229,8 @@ void schermo(WidgetTester tester, Size grandezza, {double scritte = 1}) {
   addTearDown(tester.platformDispatcher.clearAllTestValues);
 }
 
-/// Tutta l'app, aperta a [indirizzo]. Quello che non si dice è come nei disegni.
+/// Tutta l'app, aperta a [indirizzo]. Quello che non si dice è come nei disegni; [inoltre] è quello che serve solo a una
+/// parte, e sta accanto alle sue prove.
 Future<ProviderContainer> apri(
   WidgetTester tester, {
   String indirizzo = '/',
@@ -241,6 +243,7 @@ Future<ProviderContainer> apri(
   Future<StatoServer> Function()? stato,
   DateTime? giornoDiOggi,
   bool aspetta = true,
+  List<Override> inoltre = const [],
 }) async {
   tester.platformDispatcher.defaultRouteNameTestValue = indirizzo;
   addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
@@ -265,6 +268,7 @@ Future<ProviderContainer> apri(
         }),
         aggiornaProvider.overrideWithValue(aggiorna ?? (_) async {}),
         statoServerProvider.overrideWith((ref) => stato == null ? Future.value(statoBuono) : stato()),
+        ...inoltre,
       ],
       child: const App(),
     ),

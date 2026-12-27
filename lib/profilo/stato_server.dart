@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../accesso/sessione.dart';
 import '../comune/rete.dart';
 
-/// Come sta il server: soprattutto se la copia di sicurezza si fa davvero (GET /stato).
+/// Come sta il server: soprattutto se la copia di sicurezza si fa davvero, e se sa leggere gli scontrini (GET /stato).
 @immutable
 class StatoServer {
   const StatoServer({
@@ -15,6 +15,7 @@ class StatoServer {
     this.copie = 0,
     this.prova,
     this.errore,
+    this.lettura,
   });
 
   factory StatoServer.daJson(Map<String, dynamic> j) {
@@ -29,6 +30,7 @@ class StatoServer {
       copie: copia['copie'] as int? ?? 0,
       prova: momento(copia['prova']),
       errore: copia['errore'] as String?,
+      lettura: j['lettura'] as bool?,
     );
   }
 
@@ -42,6 +44,9 @@ class StatoServer {
   final DateTime? ultima, prova;
   final int copie;
   final String? errore;
+
+  /// Falso se gli scontrini si compilano a mano, null se il server non lo dice.
+  final bool? lettura;
 }
 
 /// Errore (ErroreRete) se il server non risponde: si dice subito, senza i tentativi che Riverpod farebbe da solo.

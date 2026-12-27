@@ -54,6 +54,45 @@ async function pulisci() {
   for (const nome of depositi) if (nome.startsWith('carta-') && nome !== DEPOSITO) await caches.delete(nome);
 }
 
+// Un avviso del servizio: {titolo, testo, pagina, chiave}. Si mostra sempre qualcosa, anche se è arrivato rovinato: iPhone
+// toglie il permesso a chi riceve un avviso e non lo fa vedere.
+self.addEventListener('push', (e) => {
+  let avviso = {};
+  try { avviso = Object(e.data.json()); } catch { /* vuoto, o non è JSON */ }
+  e.waitUntil(self.registration.showNotification(avviso.titolo || 'Carta', {
+    body: avviso.testo || 'C’è qualcosa che ti aspetta.',
+    tag: avviso.chiave, // lo stesso avviso arrivato due volte resta uno
+    icon: BASE + 'icone/192.png',
+    data: avviso.pagina,
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(vai(e.notification.data || '/'));
+});
+
+// L'ultimo avviso toccato: dove porta, a quale pagina lo si è già detto, e quando.
+let toccato = null;
+
+// Se l'app è già aperta le si dice solo dove andare (web/index.html): ricaricarla farebbe perdere quello che si scrive.
+async function vai(pagina) {
+  const app = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+    .find((p) => new URL(p.url).pathname === BASE);
+  toccato = { pagina, chi: app && app.id, quando: Date.now() };
+  if (!app) return self.clients.openWindow(BASE + '#' + pagina);
+  app.postMessage({ pagina });
+  await app.focus();
+}
+
+// Una pagina appena partita saluta. Se è un avviso che l'ha aperta, o se tornando davanti si è ricaricata per passare a una
+// versione nuova, può essere rimasta all'indirizzo sbagliato: le si dice quello giusto.
+self.addEventListener('message', (e) => {
+  if (!toccato || e.source.id === toccato.chi) return;
+  if (Date.now() - toccato.quando < 15000) e.source.postMessage({ pagina: toccato.pagina });
+  toccato = null;
+});
+
 self.addEventListener('fetch', (e) => {
   const { method, mode, url } = e.request;
   const { origin, pathname } = new URL(url);

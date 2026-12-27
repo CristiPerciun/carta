@@ -4,6 +4,14 @@ import 'giorno.dart';
 /// «1 spesa», «7 spese»
 String quanteSpese(int n) => n == 1 ? '1 spesa' : '$n spese';
 
+/// «Un articolo», «Sei articoli», «24 articoli»: a parole finché si leggono in fretta.
+String quantiArticoli(int n) => n == 1 ? 'Un articolo' : '${n >= 2 && n <= 20 ? _inLettere[n - 2] : n} articoli';
+
+const _inLettere = [
+  'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Otto', 'Nove', 'Dieci', 'Undici', 'Dodici', 'Tredici', //
+  'Quattordici', 'Quindici', 'Sedici', 'Diciassette', 'Diciotto', 'Diciannove', 'Venti',
+];
+
 /// «oggi, sabato 16 gennaio», «giovedì 7 gennaio», «giovedì 31 dicembre 2026»
 String giornoIntero(DateTime d, DateTime oggi) {
   final data = '${nomeGiorno(d)} ${d.day} ${mesi[d.month - 1]}${d.year == oggi.year ? '' : ' ${d.year}'}';
@@ -13,6 +21,11 @@ String giornoIntero(DateTime d, DateTime oggi) {
     _ => data,
   };
 }
+
+/// «Sabato 16 gennaio, 11:42», «Mercoledì 23 dicembre 2026»: il momento scritto su uno scontrino.
+String giornoEOra(DateTime d, String? ora, DateTime oggi) => maiuscola(
+  '${nomeGiorno(d)} ${d.day} ${mesi[d.month - 1]}${d.year == oggi.year ? '' : ' ${d.year}'}${ora == null ? '' : ', $ora'}',
+);
 
 /// «alle 21:40», «all'1:05»
 String alle(DateTime momento) =>
@@ -45,6 +58,21 @@ String alGiorno(DateTime d, DateTime oggi) => switch (giorniTra(oggi, d)) {
   1 => 'a domani',
   _ => "${_conApostrofo(d.day) ? "all'" : 'al '}${d.day} ${mesi[d.month - 1]}",
 };
+
+/// «dicembre», «marzo 2025»: il mese di una cosa passata. L'anno si dice se non è l'ultima volta che c'è stato quel mese.
+String nomeMese(DateTime d, DateTime oggi) {
+  final fa = (oggi.year - d.year) * 12 + oggi.month - d.month;
+  return '${mesi[d.month - 1]}${fa >= 0 && fa < 12 ? '' : ' ${d.year}'}';
+}
+
+/// «13 gennaio», «23 dicembre», «3 marzo 2025»
+String giornoEMese(DateTime d, DateTime oggi) => '${d.day} ${nomeMese(d, oggi)}';
+
+/// «il 22 dicembre», «l'8 gennaio», «il 3 marzo 2025»: come [ilGiorno], ma sempre con la data.
+String ilGiornoEMese(DateTime d, DateTime oggi) => "${_conApostrofo(d.day) ? "l'" : 'il '}${giornoEMese(d, oggi)}";
+
+/// «a ottobre», «ad agosto», «a marzo 2025»
+String aMese(DateTime d, DateTime oggi) => '${d.month == 4 || d.month == 8 ? 'ad' : 'a'} ${nomeMese(d, oggi)}';
 
 bool _conApostrofo(int giorno) => giorno == 8 || giorno == 11;
 

@@ -27,7 +27,7 @@ class MeseLetto {
     mese: AnnoMese.da(j['mese'] as String),
     spese: [for (final s in j['spese'] as List<dynamic>) Spesa.daJson(s as Map<String, dynamic>)],
     prima: [for (final s in j['prima'] as List<dynamic>) _spesaPrima(s as Map<String, dynamic>)],
-    attese: [for (final a in j['attese'] as List<dynamic>) Attesa.daJson(a as Map<String, dynamic>)],
+    attese: [for (final a in j['attese'] as List<dynamic>) ?Attesa.daJson(a as Map<String, dynamic>)],
     letto: letto ?? (j['letto'] is int ? DateTime.fromMillisecondsSinceEpoch(j['letto'] as int) : null),
   );
 

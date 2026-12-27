@@ -16,6 +16,7 @@ class Correzioni {
     this.progetto,
     this.pagamento,
     this.ambito,
+    this.detrazione,
   });
 
   final int? importo;
@@ -26,6 +27,7 @@ class Correzioni {
   final (String?,)? progetto;
   final Pagamento? pagamento;
   final Ambito? ambito;
+  final bool? detrazione;
 
   bool get nessuna =>
       importo == null &&
@@ -34,7 +36,8 @@ class Correzioni {
       categoria == null &&
       progetto == null &&
       pagamento == null &&
-      ambito == null;
+      ambito == null &&
+      detrazione == null;
 
   /// Queste, più quelle di [nuove].
   Correzioni piu(Correzioni nuove) => Correzioni(
@@ -45,6 +48,7 @@ class Correzioni {
     progetto: nuove.progetto ?? progetto,
     pagamento: nuove.pagamento ?? pagamento,
     ambito: nuove.ambito ?? ambito,
+    detrazione: nuove.detrazione ?? detrazione,
   );
 
   FraseLetta su(FraseLetta f) => FraseLetta(
@@ -65,6 +69,7 @@ class Correzioni {
     progetto: progetto == null ? null : () => progetto!.$1,
     pagamento: pagamento,
     ambito: ambito,
+    detrazione: detrazione,
   );
 }
 
@@ -93,7 +98,7 @@ class BozzaNotifier extends Notifier<Bozza> {
 
   void scrivi(Bozza bozza) {
     state = bozza;
-    segnaOccupato(bozza.piena);
+    segnaOccupato('spesa', bozza.piena);
   }
 
   void svuota() => scrivi(const Bozza());

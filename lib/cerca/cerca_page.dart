@@ -1,0 +1,247 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../comune/euro.dart';
+import '../comune/icone.dart';
+import '../comune/oggi.dart';
+import '../comune/parole.dart';
+import '../comune/parti.dart';
+import '../comune/rete.dart';
+import '../comune/tema.dart';
+import '../spese/apri.dart';
+import '../spese/cornice.dart';
+import 'cerca.dart';
+
+/// Un campo solo: il negozio, quello che si è comprato, un importo, un mese, un progetto.
+class CercaPage extends ConsumerStatefulWidget {
+  const CercaPage({super.key});
+
+  @override
+  ConsumerState<CercaPage> createState() => _CercaPageState();
+}
+
+class _CercaPageState extends ConsumerState<CercaPage> {
+  final _testo = TextEditingController();
+  final _fuoco = FocusNode();
+
+  @override
+  void dispose() {
+    _testo.dispose();
+    _fuoco.dispose();
+    super.dispose();
+  }
+
+  void _svuota() {
+    _testo.clear();
+    ref.read(ricercaProvider.notifier).scrivi('');
+    _fuoco.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = ref.watch(ricercaProvider), oggi = ref.watch(oggiProvider);
+    final trovati = r.trovati ?? const <Trovato>[];
+    ref.listen(ricercaProvider, (prima, dopo) {
+      // Risposte nuove: si guardano dalla prima
+      final pagina = PrimaryScrollController.maybeOf(context);
+      if (prima?.risposta != dopo.risposta && (pagina?.hasClients ?? false)) pagina!.jumpTo(0);
+    });
+    return SafeArea(
+      bottom: false,
+      child: CustomScrollView(
+        primary: true,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverToBoxAdapter(
+            child: Colonna(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(header: true, child: Text('Cerca', style: Stile.titolo(28))),
+                ),
+              ),
+            ),
+          ),
+          // Scorrendo i risultati il campo resta in cima
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: Sistem.fondo,
+              child: Colonna(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Semantics(
+                    label: 'Negozio, articolo o importo',
+                    child: TextField(
+                      controller: _testo,
+                      focusNode: _fuoco,
+                      autofocus: true,
+                      style: Stile.testo(18, colore: Sistem.forte),
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.search,
+                      inputFormatters: [LengthLimitingTextInputFormatter(100)], // di più il server non ne legge
+                      decoration: InputDecoration(
+                        hintText: 'Negozio, articolo o importo',
+                        hintStyle: Stile.testo(18, colore: Sistem.n500),
+                        contentPadding: const EdgeInsets.symmetric(vertical: 12.5),
+                        prefixIcon: const Padding(
+                          padding: EdgeInsets.only(left: 15, right: 11),
+                          child: Icona(Icone.cerca, colore: Sistem.tenue),
+                        ),
+                        prefixIconConstraints: const BoxConstraints(),
+                        suffixIcon: r.testo.isEmpty && _testo.text.isEmpty
+                            ? const SizedBox(width: 14)
+                            : PulsanteIcona(Icone.chiudi, etichetta: 'Svuota', onTap: _svuota),
+                        suffixIconConstraints: const BoxConstraints(),
+                      ),
+                      onChanged: ref.read(ricercaProvider.notifier).scrivi,
+                      onSubmitted: (_) {
+                        ref.read(ricercaProvider.notifier).subito();
+                        if (!invioSalva) _fuoco.unfocus();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Colonna(
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
+                child: _sopra(r),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: 16),
+            sliver: SliverList.builder(
+              itemCount: trovati.length,
+              itemBuilder: (context, i) => Colonna(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: _Riga(trovati[i], oggi: oggi),
+                ),
+              ),
+            ),
+          ),
+          if (r.altri > 0)
+            SliverToBoxAdapter(
+              child: Colonna(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  child: Text(
+                    '${r.altri == 1 ? 'Ne resta fuori un altro' : 'Ne restano fuori altri ${r.altri}'}: aggiungi una parola, '
+                    'un mese o un importo.',
+                    style: Stile.testo(13, colore: Sistem.tenue),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Quanti sono, oppure perché non c'è niente.
+  Widget _sopra(Ricerca r) {
+    final errore = r.errore;
+    if (errore != null) {
+      return Messaggio(
+        titolo: 'Non riesco a cercare',
+        testo: [
+          fraseErrore(errore),
+          if (errore is ErroreRete && errore.passa) 'Le spese dei mesi già aperti si vedono lo stesso, da «Mese».',
+        ].join(' '),
+        azione: 'Riprova',
+        onAzione: ref.read(ricercaProvider.notifier).subito,
+      );
+    }
+    final frase = Text(
+      r.testo.isEmpty
+          ? 'Prova con «silicone», «conad» o «29,80»'
+          : r.trovati == null
+          ? 'Cerco…'
+          : r.trovati!.isEmpty
+          ? 'Niente con queste parole. Prova con il nome del negozio, o con una parola sola.'
+          : _quanti(r),
+      style: Stile.testo(13, colore: Sistem.tenue),
+    );
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      // La prima risposta arriva quasi sempre subito: «Cerco…» si dice solo se tarda
+      child: r.testo.isNotEmpty && r.trovati == null ? DopoUnAttimo(child: frase) : frase,
+    );
+  }
+
+  /// «2 articoli», «3 articoli, 1 spesa», «I 60 più recenti di 83»
+  static String _quanti(Ricerca r) {
+    final tutti = r.trovati!.length, articoli = r.trovati!.where((t) => t.articolo).length, spese = tutti - articoli;
+    if (r.altri > 0) return 'I $tutti più recenti di ${tutti + r.altri}';
+    return [
+      if (articoli > 0) articoli == 1 ? '1 articolo' : '$articoli articoli',
+      if (spese > 0) quanteSpese(spese),
+    ].join(', ');
+  }
+}
+
+class _Riga extends StatelessWidget {
+  const _Riga(this.trovato, {required this.oggi});
+
+  final Trovato trovato;
+  final DateTime oggi;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = trovato, pezzi = t.quantita;
+    final quanti = pezzi == null || pezzi == 1000
+        ? ''
+        : ' (${pezzi % 1000 == 0 ? pezzi ~/ 1000 : '${pezzi / 1000}'.replaceAll('.', ',')})';
+    final giorno = giornoEMese(t.data, oggi);
+    return Premibile(
+      onTap: () => apri(context, id: t.spesa, data: t.data, scontrino: t.scontrino),
+      fondo: Sistem.scheda,
+      bordo: Sistem.bordo,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${t.titolo}$quanti', style: Stile.nome(14)),
+                  Text(
+                    [
+                      (t.negozio ?? '').isEmpty || t.negozio == t.titolo ? giorno : '${t.negozio}, $giorno',
+                      ?t.progetto,
+                    ].join(' · '),
+                    style: Stile.testo(13, colore: Sistem.tenue),
+                  ),
+                  if (t.resoEntro case final entro?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        children: [
+                          const Icona(Icone.reso, lato: 14, colore: Sistem.testo),
+                          const SizedBox(width: 6),
+                          Flexible(child: Text('Reso fino ${alGiorno(entro, oggi)}', style: Stile.testo(13))),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(euro(t.importo), style: Stile.numeri(14)),
+          ],
+        ),
+      ),
+    );
+  }
+}

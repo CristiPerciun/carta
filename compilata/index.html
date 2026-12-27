@@ -67,7 +67,7 @@
 
   <script>
     // Le scrive tool/costruisci.sh. «prova» vuol dire che la pagina arriva da «flutter run»: niente versioni.
-    var VERSIONE = '20261227-173107', CODICE = 'codice-073ece4ad4ae/', MOTORE = 'motore-674a333c1c53/';
+    var VERSIONE = '20261227-203138', CODICE = 'codice-029bcd4d7207/', MOTORE = 'motore-674a333c1c53/';
 
     // ——— L'avvio: il segno sparisce quando Flutter ha disegnato; se non ci arriva, si dice perché ———
     (function () {
@@ -219,7 +219,12 @@ _flutter.buildConfig = {"engineRevision":"89c39edfdfae2949f6806e4a315c0c08522238
       // La pagina dice la sua versione a sw.js, che risponde se in servizio ce n'è un'altra. Lo dice anche da sé, a
       // tutte le pagine aperte, quando quella in servizio cambia.
       function saluta() { if (sw.controller) sw.controller.postMessage(VERSIONE); }
-      sw.addEventListener('message', function (e) { if (e.data !== VERSIONE) { superata = true; cambia(); } });
+      sw.addEventListener('message', function (e) {
+        // Si è toccato un avviso: si va alla sua pagina come scrivendone l'indirizzo, senza ricaricare. Se c'è qualcosa di
+        // scritto e non salvato, a chiedere prima ci pensa l'app
+        if (e.data && e.data.pagina) { location.hash = e.data.pagina; return; }
+        if (e.data !== VERSIONE) { superata = true; cambia(); }
+      });
 
       if (sw.controller) controlla();
 

@@ -9,7 +9,8 @@ import 'dart:js_interop';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:carta/comune/deposito.dart';
 import 'package:carta/comune/deposito_web.dart';
-import 'package:carta/comune/eventi_web.dart';
+import 'package:carta/comune/eventi.dart';
+import 'package:carta/comune/eventi_web.dart' show risvegli;
 import 'package:web/web.dart' as web;
 
 import 'deposito_prove.dart';
@@ -85,10 +86,13 @@ void main() {
     await ascolto.cancel();
   });
 
-  test('segnaOccupato lo dice alla pagina', () {
-    segnaOccupato(true);
+  test('segnaOccupato lo dice alla pagina, finché non ha finito anche l\'ultimo', () {
+    segnaOccupato('spesa', true);
+    segnaOccupato('importi', true);
     expect(occupato, isTrue);
-    segnaOccupato(false);
+    segnaOccupato('spesa', false);
+    expect(occupato, isTrue);
+    segnaOccupato('importi', false);
     expect(occupato, isFalse);
   });
 }

@@ -3,14 +3,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../accesso/sessione.dart';
+import '../avvisi/avvisi.dart';
+import '../avvisi/avvisi_riga.dart';
 import '../comune/giorno.dart';
 import '../comune/icone.dart';
 import '../comune/oggi.dart';
 import '../comune/parole.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
+import '../ricorrenti/ricorrenti.dart';
+import '../scontrini/coda_foto.dart';
 import '../spese/bozza.dart';
 import '../spese/coda.dart';
+import 'esporta.dart';
 import 'stato_server.dart';
 
 Future<void> apriProfilo(BuildContext context) =>
@@ -20,13 +25,14 @@ class _Profilo extends ConsumerWidget {
   const _Profilo();
 
   Future<void> _esci(BuildContext context, WidgetRef ref) async {
-    final inAttesa = ref.read(codaProvider).length;
-    if (inAttesa > 0) {
+    final spese = ref.read(codaProvider).length, scontrini = ref.read(codaFotoProvider).length;
+    if (spese + scontrini > 0) {
+      final una = spese + scontrini == 1;
       final si = await chiedi(
         context,
-        domanda: inAttesa == 1 ? 'Una spesa non è ancora partita' : '$inAttesa spese non sono ancora partite',
+        domanda: nonPartite(spese, scontrini),
         spiegazione:
-            '${inAttesa == 1 ? 'Resta' : 'Restano'} su questo telefono e ${inAttesa == 1 ? 'parte' : 'partono'} '
+            '${una ? 'Resta' : 'Restano'} su questo telefono e ${una ? 'parte' : 'partono'} '
             'quando rientri con lo stesso account.',
         si: 'Esci lo stesso',
         no: 'Resta',
@@ -34,9 +40,12 @@ class _Profilo extends ConsumerWidget {
       if (!si || !context.mounted) return;
     }
     // Presi prima di chiudere il foglio, che si porta via anche ref
-    final sessione = ref.read(sessioneProvider.notifier);
+    final sessione = ref.read(sessioneProvider.notifier), avvisi = ref.read(avvisiProvider.notifier);
     ref.read(bozzaProvider.notifier).svuota();
+    ref.read(importiScrittiProvider.notifier).svuota();
     Navigator.pop(context);
+    // Prima di chiudere l'accesso: dopo il server non ascolterebbe più, e gli avvisi continuerebbero ad arrivare qui
+    await avvisi.spegni();
     await sessione.esci();
   }
 
@@ -51,28 +60,50 @@ class _Profilo extends ConsumerWidget {
         if (sessione != null) ...[
           if (sessione.nome.isNotEmpty) Text(sessione.nome, style: Stile.nome(16)),
           Text(sessione.email, style: Stile.testo(14, colore: Sistem.medio)),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
         ],
-        if (stato.value case final s?)
-          _Copia(s, oggi: oggi)
-        else
+        const AvvisiRiga(),
+        const SizedBox(height: 14),
+        if (stato.value case final s?) ...[
+          _Copia(s, oggi: oggi),
+          if (s.lettura == false) ...[
+            const SizedBox(height: 20),
+            const _Parte(
+              titolo: 'Gli scontrini si compilano a mano',
+              frasi: ['Li fotografi lo stesso. Per farli leggere da soli serve la chiave del servizio AI.'],
+            ),
+          ],
+        ] else
           _Parte(
             titolo: 'Copia di sicurezza',
             frasi: [stato.hasError ? 'Non lo so. ${fraseErrore(stato.error)}' : 'Chiedo al Raspberry…'],
           ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
+        const Esporta(),
+        Pulsante('Esci', primario: false, onTap: () => _esci(context, ref)),
+        const SizedBox(height: 16),
         Text(
           [
             'Carta $_versione',
             if (stato.value case final s? when s.versione.isNotEmpty) 'servizio ${s.versione}',
           ].join(' · '),
+          textAlign: TextAlign.center,
           style: Stile.numeri(12, colore: Sistem.medio),
         ),
-        const SizedBox(height: 16),
-        Pulsante('Esci', primario: false, onTap: () => _esci(context, ref)),
       ],
     );
   }
+}
+
+/// «Una spesa non è ancora partita», «2 spese e uno scontrino non sono ancora partiti»
+String nonPartite(int spese, int scontrini) {
+  final cose = [
+    if (spese > 0) spese == 1 ? 'una spesa' : '$spese spese',
+    if (scontrini > 0) scontrini == 1 ? 'uno scontrino' : '$scontrini scontrini',
+  ].join(' e ');
+  final verbo = spese + scontrini == 1 ? 'non è ancora partit' : 'non sono ancora partit';
+  final fine = scontrini == 0 ? (spese == 1 ? 'a' : 'e') : (spese + scontrini == 1 ? 'o' : 'i');
+  return maiuscola('$cose $verbo$fine');
 }
 
 /// Quella di pubspec.yaml: la mette Flutter quando costruisce l'app.
@@ -141,7 +172,8 @@ List<String> frasiCopia(StatoServer s, DateTime oggi) {
   };
   return [
     if (s.errore != null) s.errore!,
-    if (!s.copiaAttiva) 'I dati stanno solo sulla scheda del Raspberry.',
+    if (!s.copiaAttiva)
+      'I dati stanno solo sulla scheda del Raspberry: se si rompe si perdono. Per accenderla serve un posto nel cloud.',
     if (s.ultima != null)
       "L'ultima è ${diQuando(s.ultima!, oggi)}$dove. ${s.copie == 1 ? 'Ne conserva una' : 'Ne conserva ${s.copie}'}."
     else if (s.copiaAttiva)

@@ -211,6 +211,30 @@ void main() {
     expect(coda.state.single.dopo!.ambito, Ambito.casa, reason: 'quello che si era già deciso resta');
   });
 
+  testWidgets('P6 · la detrazione si segna sulle spese di un progetto, e se ne va con lui', (tester) async {
+    schermo(tester, const Size(390, 844));
+    final coda = FintaCoda();
+    await apri(tester, indirizzo: '/spesa/2027-01/lavabo', coda: coda);
+    expect(find.text('No'), findsOneWidget);
+    await tocca(tester, find.text('In detrazione'));
+    expect(find.textContaining('Sì, tieni la carta'), findsOneWidget);
+    await tocca(tester, find.text('Salva le correzioni'));
+    expect(coda.state.single.dopo!.detrazione, isTrue);
+    await tester.pumpWidget(const SizedBox());
+
+    final altra = FintaCoda();
+    await apri(tester, indirizzo: '/spesa/2027-01/idraulico', coda: altra);
+    await tocca(tester, find.text('Progetto'));
+    await tocca(tester, find.text('Nessuno'));
+    expect(find.text('In detrazione'), findsNothing);
+    await tocca(tester, find.text('Salva le correzioni'));
+    expect((altra.state.single.dopo!.progetto, altra.state.single.dopo!.detrazione), (null, false));
+    await tester.pumpWidget(const SizedBox());
+
+    await apri(tester, indirizzo: '/spesa/2027-01/conad');
+    expect(find.text('In detrazione'), findsNothing, reason: 'non è di un lavoro di casa');
+  });
+
   testWidgets('sul computer Invio salva ed Esc chiude', (tester) async {
     sulComputer();
     schermo(tester, const Size(1280, 800));

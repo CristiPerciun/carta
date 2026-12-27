@@ -15,6 +15,10 @@ import '../comune/parti.dart';
 import '../comune/rete.dart';
 import '../comune/tema.dart';
 import '../profilo/profilo_sheet.dart';
+import '../scontrini/scatto.dart';
+import '../scontrini/scontrino.dart';
+import '../scontrini/scontrino_aperto.dart';
+import '../spese/apri.dart';
 import '../spese/avvio.dart';
 import '../spese/coda_sheet.dart';
 import '../spese/righe.dart';
@@ -36,6 +40,9 @@ class MesePage extends ConsumerStatefulWidget {
 class _MesePageState extends ConsumerState<MesePage> {
   final _riga = GlobalKey();
 
+  /// Finché uno scontrino si sta leggendo si guarda ogni tanto se ha finito: chi l'ha appena fotografato è qui ad aspettarlo.
+  late final _segui = Segui(() => ref.read(aggiornaProvider)(AnnoMese.di(ref.read(oggiProvider))));
+
   @override
   void initState() {
     super.initState();
@@ -46,6 +53,12 @@ class _MesePageState extends ConsumerState<MesePage> {
   void didUpdateWidget(MesePage prima) {
     super.didUpdateWidget(prima);
     if (widget.appena != prima.appena) _mostraAppena();
+  }
+
+  @override
+  void dispose() {
+    _segui.basta();
+    super.dispose();
   }
 
   /// Sopra c'è ancora «Nuova spesa» che se ne va: spostare la pagina adesso non si vede.
@@ -66,6 +79,10 @@ class _MesePageState extends ConsumerState<MesePage> {
     final oggi = ref.watch(oggiProvider);
     final mese = AnnoMese.di(oggi);
     final vista = ref.watch(vistaMeseProvider(mese));
+    // Con un'altra pagina davanti questa resta viva, ma non la vede nessuno
+    _segui.serve =
+        TickerMode.valuesOf(context).enabled &&
+        (vista.value?.attese.any((a) => a.stato == StatoScontrino.daLeggere) ?? false);
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
@@ -91,10 +108,7 @@ class _MesePageState extends ConsumerState<MesePage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // Quando il mese arriva, o non arriva, il resto si sposta piano e non di colpo
-                      AnimatedSize(
-                        duration: durata(context, Sistem.normale),
-                        curve: Sistem.curva,
-                        alignment: Alignment.topCenter,
+                      FaPosto(
                         child: vista.hasValue
                             ? RiquadroSpeso(vista.requireValue, oggi: oggi)
                             : vista.hasError
@@ -134,34 +148,28 @@ class _Tessere extends ConsumerWidget {
           Expanded(
             child: Column(
               children: [
-                Expanded(
-                  child: Tessera(
-                    Icone.foto,
-                    'Scatta',
-                    primaria: true,
-                    onTap: () =>
-                        _nonAncora(context, 'Lo scatto arriva con gli scontrini. Per ora scrivila.', scrivi: true),
-                  ),
-                ),
+                Expanded(child: Tessera(Icone.foto, 'Scatta', primaria: true, onTap: () => scatta(context))),
                 const SizedBox(height: 8),
                 Expanded(child: Tessera(Icone.scrivi, 'Scrivi', onTap: () => context.push('/nuova'))),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(child: RiquadroProgetto(avvio?.progetti, onTap: () => context.go('/progetti'))),
+          Expanded(
+            child: RiquadroProgetto(
+              avvio?.progetti,
+              // Al progetto che si vede nel riquadro; se non ce n'è uno in corso, all'elenco
+              onTap: () => context.go(switch (progettoInCorso(avvio?.progetti ?? const [])) {
+                final p? => '/progetti/${p.id}',
+                null => '/progetti',
+              }),
+            ),
+          ),
         ],
       ),
     );
   }
 }
-
-void _nonAncora(BuildContext context, String frase, {bool scrivi = false}) => avvisa(
-  ScaffoldMessenger.of(context),
-  frase,
-  azione: scrivi ? 'Scrivi' : null,
-  onAzione: () => context.push('/nuova'),
-);
 
 // ---------------------------------------------------------------------- ti aspettano
 
@@ -180,11 +188,11 @@ class _TiAspettano extends StatelessWidget {
         righe: [
           for (final a in attese)
             _Riga(
-              onTap: () => _nonAncora(context, switch (a.tipo) {
-                TipoAttesa.scontrino => 'Gli scontrini si confermano da una delle prossime versioni.',
-                TipoAttesa.scadenza => 'Le scadenze arrivano con le ricorrenti. Per ora scrivi la spesa.',
-                TipoAttesa.reso => 'I resi arrivano con gli scontrini.',
-              }, scrivi: a.tipo == TipoAttesa.scadenza),
+              onTap: () => switch (a.tipo) {
+                TipoAttesa.scontrino => context.push('/scontrino/${a.id}'),
+                TipoAttesa.scadenza => context.go('/ricorrenti?scrivi=${a.id}'),
+                TipoAttesa.reso => context.push('/scontrino/${a.id}/spesa'),
+              },
               prima: Icona(switch (a.tipo) {
                 TipoAttesa.scontrino => Icone.scontrino,
                 TipoAttesa.scadenza => Icone.fulmine,
@@ -206,7 +214,13 @@ class _TiAspettano extends StatelessWidget {
 String fraseAttesa(Attesa a, DateTime oggi) {
   final data = a.data;
   return switch (a.tipo) {
-    TipoAttesa.scontrino => 'Scontrino letto, da confermare',
+    TipoAttesa.scontrino => switch (a.stato) {
+      StatoScontrino.daLeggere => 'Foto arrivata, la sto leggendo',
+      StatoScontrino.illeggibile => 'Non si legge: rifalla, o compilalo a mano',
+      // Letto a metà, o da nessuno: senza il totale non c'è niente da confermare
+      _ when a.importo == null => 'Scontrino da compilare',
+      _ => 'Scontrino letto, da confermare',
+    },
     TipoAttesa.scadenza when data == null => "Scrivi l'importo",
     TipoAttesa.scadenza =>
       "${giorniTra(oggi, data!) < 0 ? 'Scaduta' : 'Scade'} ${ilGiorno(data, oggi)}, ${a.importo == null ? "scrivi l'importo" : 'da confermare'}",
@@ -255,7 +269,7 @@ class _UltimeSpese extends ConsumerWidget {
             for (final s in vista.spese.take(_quante))
               _Riga(
                 key: s.id == appena ? chiave : null,
-                onTap: () => context.push('/spesa/${vista.mese}/${s.id}'),
+                onTap: () => apriSpesa(context, s),
                 testi: DueRighe(s.descrizione, notaConGiorno(s, avvio, oggi)),
                 dopo: ImportoSpesa(s),
               ),

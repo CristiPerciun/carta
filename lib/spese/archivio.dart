@@ -281,6 +281,14 @@ class Archivio {
     lavora();
   }
 
+  /// Qualcosa è cambiato sul server senza passare dalla coda: uno scontrino confermato, una scadenza scritta, un
+  /// progetto. Si rilegge tutto quello che qualcuno ha guardato.
+  Future<void> rileggi() {
+    _leggereAvvio = true;
+    _leggereMesi.addAll(_aperti);
+    return lavora();
+  }
+
   Future<void> aggiorna(AnnoMese mese) {
     _leggereAvvio = true;
     _leggereMesi.add(mese);
@@ -546,3 +554,9 @@ class RicordoNotifier extends Notifier<Ricordo> {
 }
 
 final ricordoProvider = NotifierProvider<RicordoNotifier, Ricordo>(RicordoNotifier.new);
+
+/// Da chiamare dopo una modifica riuscita che non passa dalla coda. Non lancia: se il server non risponde si riprova.
+final rileggiProvider = Provider<Future<void> Function()>((ref) {
+  final archivio = ref.watch(archivioProvider);
+  return () => archivio?.rileggi() ?? Future.value();
+});

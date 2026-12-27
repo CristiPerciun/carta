@@ -1,0 +1,213 @@
+// L'app intera sopra un server finto con i suoi scontrini, per le prove delle pagine. Con CARTA_FOTO=cartella lasciano lì
+// una foto di quello che hanno visto.
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:carta/comune/deposito.dart';
+import 'package:carta/comune/deposito_altrove.dart';
+import 'package:carta/comune/giorno.dart';
+import 'package:carta/comune/file.dart';
+import 'package:carta/comune/condividi.dart';
+import 'package:carta/comune/rete.dart';
+import 'package:carta/mese/mese.dart';
+import 'package:carta/scontrini/schermo.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../schermate/attrezzi.dart';
+import 'server_scontrini.dart';
+
+export 'package:flutter_riverpod/flutter_riverpod.dart';
+
+export '../schermate/attrezzi.dart' hide spesa;
+export 'server_scontrini.dart' hide scontrino;
+
+/// Il telefono non ha più spazio, finché non lo si dice.
+class DepositoPieno extends DepositoMemoria {
+  var pieno = true;
+
+  @override
+  Future<void> cambia(Iterable<String> chiavi, Map<String, String?> Function(Map<String, String> voci) come) async =>
+      pieno ? throw const ErroreDeposito() : super.cambia(chiavi, come);
+}
+
+/// Quello che un'app con gli scontrini tocca fuori da sé: il server, il telefono, la fotocamera.
+class Fuori {
+  final server = ServerScontrini();
+  final DepositoMemoria deposito = DepositoMemoria();
+
+  /// Quello che dà la fotocamera o la scelta dei file, uno alla volta. Null: annullata. Un errore: il file non va.
+  final scelte = <Object?>[];
+
+  /// «fotocamera» o «file», ogni volta che si è aperta una delle due.
+  final aperte = <String>[];
+  final condivisi = <String>[];
+  final schermo = <bool>[];
+
+  Future<ProviderContainer> apre(
+    WidgetTester tester,
+    String indirizzo, {
+    AsyncValue<VistaMese>? mese,
+    Map<AnnoMese, AsyncValue<VistaMese>> altri = const {},
+    FintaSessione? sessione,
+    FintaCoda? coda,
+    DateTime? giornoDiOggi,
+  }) => apri(
+    tester,
+    giornoDiOggi: giornoDiOggi,
+    indirizzo: indirizzo,
+    mese: mese,
+    altri: altri,
+    sessione: sessione,
+    coda: coda,
+    inoltre: [
+      clientProvider.overrideWithValue(server.client),
+      depositoProvider.overrideWithValue(deposito),
+      schermoAccesoProvider.overrideWithValue(schermo.add),
+      condividiProvider.overrideWithValue((byte, nome, tipo) async => condivisi.add('$nome $tipo ${byte.length}')),
+      prendiFileProvider.overrideWithValue(({bool fotocamera = false}) async {
+        aperte.add(fotocamera ? 'fotocamera' : 'file');
+        final scelta = scelte.isEmpty ? null : scelte.removeAt(0);
+        if (scelta is ErroreFile) throw scelta;
+        return scelta as FileScelto?;
+      }),
+    ],
+  );
+
+  /// Lo scontrino [s] c'è già sul server, con la sua foto.
+  void metti(Json s) {
+    server.scontrini[s['id'] as String] = s;
+    for (final f in s['foto'] as List<dynamic>) {
+      server.file[(f as Json)['id'] as String] = (fotoFinta, f['tipo'] as String);
+    }
+    for (final x in s['spese'] as List<dynamic>) {
+      server.spese[(x as Json)['id'] as String] = x;
+    }
+  }
+}
+
+/// Lo scontrino dei disegni già confermato, con la sua spesa nel Bagno.
+Json confermato([String id = 'tecnomat', Json campi = const {}]) {
+  final articoli = [
+    articolo(1, 'Colla piastrelle C2, 25 kg', 2980, quantita: 2000),
+    articolo(2, 'Profilo acciaio 2,7 m', 2200),
+    articolo(3, 'Silicone sanitario', 1290, quantita: 2000),
+    articolo(4, 'Fugante grigio, 5 kg', 1150),
+    articolo(5, 'Secchio 12 l', 490),
+    articolo(6, 'Crocette 2 mm', 320),
+  ];
+  return tecnomat(id, {
+    'stato': 'confermato',
+    'articoli': [
+      for (final a in articoli) {...a, 'spesa': 'spesa-$id'},
+    ],
+    'controlli': <Json>[],
+    'spese': [spesaDi(id)],
+    ...campi,
+  });
+}
+
+Json spesaDi(String scontrino, {String? id, int importo = 8430, String? progetto = 'bagno', String? rimborsoDi}) => {
+  'id': id ?? 'spesa-$scontrino',
+  'importo': importo,
+  'data': '2027-01-16',
+  'descrizione': 'Tecnomat',
+  'categoria': 'casa',
+  'ambito': 'casa',
+  'pagamento': 'carta',
+  'progetto': progetto,
+  'scontrino': scontrino,
+  'rimborso_di': rimborsoDi,
+  'detrazione': false,
+  'nota': '',
+  'modificata': 1800000000000,
+};
+
+/// Uno scontrino disegnato: carta chiara, scritte nere. La prepara [preparaFoto], una volta sola.
+late final Uint8List fotoFinta;
+
+Future<void> preparaFoto() async {
+  const largo = 480.0, alto = 960.0;
+  final disegno = ui.PictureRecorder();
+  final tela = Canvas(disegno)..drawColor(const Color(0xFF6E655A), BlendMode.src);
+  tela.drawRect(const Rect.fromLTWH(30, 24, largo - 60, alto - 48), Paint()..color = const Color(0xFFF3F0E8));
+  var y = 60.0;
+  void scrivi(String testo, {double misura = 17, TextAlign dove = TextAlign.left, bool forte = false}) {
+    final p = TextPainter(
+      text: TextSpan(
+        text: testo,
+        style: TextStyle(
+          fontFamily: 'IBM Plex Mono',
+          fontSize: misura,
+          color: const Color(0xFF26231F),
+          fontWeight: forte ? FontWeight.w500 : FontWeight.w400,
+        ),
+      ),
+      textAlign: dove,
+      textDirection: TextDirection.ltr,
+    )..layout(minWidth: largo - 100, maxWidth: largo - 100);
+    p.paint(tela, Offset(50, y));
+    y += p.height + 6;
+  }
+
+  scrivi('TECNOMAT', misura: 30, dove: TextAlign.center, forte: true);
+  scrivi('Via dei Mestieri 12, Bologna', dove: TextAlign.center);
+  scrivi('P.IVA 01234567897', dove: TextAlign.center);
+  y += 16;
+  scrivi('DOCUMENTO COMMERCIALE', dove: TextAlign.center, forte: true);
+  scrivi('di vendita o prestazione', dove: TextAlign.center);
+  y += 10;
+  for (final (nome, importo) in const [
+    ('2 x 14,90', ''),
+    ('COLLA PIASTR. C2 25KG', '29,80'),
+    ('PROFILO ACCIAIO 2,7M', '22,00'),
+    ('FUGANTE GRIGIO 5KG', '11,50'),
+    ('SECCHIO 12L', '4,90'),
+    ('CROCETTE 2MM', '3,20'),
+    ('2 x 6,45', ''),
+    ('SILICONE SANITARIO', '12,90'),
+  ]) {
+    scrivi('${nome.padRight(30)}${importo.padLeft(7)}');
+  }
+  y += 14;
+  scrivi('${'TOTALE COMPLESSIVO'.padRight(20)}${'84,30'.padLeft(9)}', misura: 22, forte: true);
+  scrivi('${'di cui IVA'.padRight(30)}${'15,20'.padLeft(7)}');
+  scrivi('${'Pagamento elettronico'.padRight(30)}${'84,30'.padLeft(7)}');
+  y += 14;
+  scrivi('16-01-2027 11:42', dove: TextAlign.center);
+  scrivi('DOCUMENTO N. 0412-0087', dove: TextAlign.center);
+  scrivi('RT 99ABC012345', dove: TextAlign.center);
+  y += 10;
+  for (var i = 0; i < 9; i++) {
+    for (var j = 0; j < 9; j++) {
+      if ((i * 7 + j * 3 + i * j) % 3 == 0) {
+        tela.drawRect(Rect.fromLTWH(204 + i * 8, y + j * 8, 8, 8), Paint()..color = const Color(0xFF26231F));
+      }
+    }
+  }
+  final immagine = await disegno.endRecording().toImage(largo.round(), alto.round());
+  fotoFinta = (await immagine.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+}
+
+FileScelto fotoScelta([String nome = 'image.jpg']) => FileScelto(byte: fotoFinta, nome: nome, tipo: 'image/jpeg');
+FileScelto pdfScelto([String nome = 'fattura 12.pdf']) =>
+    FileScelto(byte: Uint8List.fromList([37, 80, 68, 70]), nome: nome, tipo: 'application/pdf');
+
+/// Aspetta che sia tutto fermo, foto comprese: aprirne una prende qualche istante vero.
+Future<void> conLeFoto(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await assesta(tester);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+  }
+  await assesta(tester);
+}
+
+/// Scrive nella riga [nome] di una pagina con i campi.
+Future<void> scriviIn(WidgetTester tester, String nome, String testo) async {
+  final campo = find.byWidgetPredicate((w) => w is Semantics && w.properties.label == nome);
+  final dentro = find.descendant(of: campo, matching: find.byType(TextField));
+  await tester.ensureVisible(dentro);
+  await tester.enterText(dentro, testo);
+  await assesta(tester);
+}

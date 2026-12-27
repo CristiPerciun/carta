@@ -91,10 +91,7 @@ class DatiVecchi extends StatelessWidget {
         ? 'per ora vedi solo le spese scritte qui' // il mese è cominciato senza rete
         : 'dati ${diQuando(aggiornata, oggi)}';
     // Arriva quando la pagina è già sullo schermo: il resto le fa posto, non salta
-    return AnimatedSize(
-      duration: durata(context, Sistem.normale),
-      curve: Sistem.curva,
-      alignment: Alignment.topLeft,
+    return FaPosto(
       child: SizedBox(
         width: double.infinity,
         child: vista.vecchia

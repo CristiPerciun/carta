@@ -27,6 +27,22 @@ class Interrotto extends http.BaseClient {
   }
 }
 
+/// Un client che manda un file un pezzo alla volta, con [pausa] tra l'uno e l'altro.
+class Lento extends http.BaseClient {
+  Lento(this.pezzi, this.pausa);
+
+  final int pezzi;
+  final Duration pausa;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async => http.StreamedResponse(() async* {
+    for (var i = 0; i < pezzi; i++) {
+      await Future<void>.delayed(pausa);
+      yield [i];
+    }
+  }(), 200);
+}
+
 Future<ErroreRete> errore(int codice, String corpo) async {
   final rete = Rete(MockClient((_) async => http.Response.bytes(utf8.encode(corpo), codice)));
   try {
@@ -141,6 +157,23 @@ void main() {
           );
       async.elapse(const Duration(seconds: 13));
       expect(errore, isA<ErroreRete>().having((e) => e.tipo, 'tipo', TipoErrore.assente));
+    });
+  });
+
+  test('un file grande può metterci minuti, se continua ad arrivare; se si ferma no', () {
+    fakeAsync((async) {
+      final esiti = <Object>[];
+      void scarica(http.Client client) =>
+          Rete(client).scarica('/carta/api/esporta').then(esiti.add, onError: (Object e) => esiti.add(e));
+
+      scarica(Lento(10, const Duration(seconds: 60)));
+      async.elapse(const Duration(minutes: 11));
+      expect(esiti.single, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+      esiti.clear();
+      scarica(Lento(2, const Duration(seconds: 100)));
+      async.elapse(const Duration(seconds: 91));
+      expect(esiti.single, isA<ErroreRete>().having((e) => e.tipo, 'tipo', TipoErrore.assente));
     });
   });
 }

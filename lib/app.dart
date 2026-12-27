@@ -6,11 +6,26 @@ import 'package:go_router/go_router.dart';
 
 import 'accesso/accesso_page.dart';
 import 'accesso/sessione.dart';
+import 'avvisi/avvisi.dart';
+import 'cerca/cerca_page.dart';
 import 'comune/giorno.dart';
 import 'comune/icone.dart';
 import 'comune/parti.dart';
 import 'comune/tema.dart';
 import 'mese/mese_page.dart';
+import 'progetti/progetti_page.dart';
+import 'progetti/progetto_page.dart';
+import 'ricorrenti/ricorrenti_page.dart';
+import 'ricorrenti/voce_page.dart';
+import 'scontrini/bozza_scontrino.dart';
+import 'scontrini/coda_foto.dart';
+import 'scontrini/controlla_page.dart';
+import 'scontrini/dati_page.dart';
+import 'scontrini/foto_page.dart';
+import 'scontrini/scatta_page.dart';
+import 'scontrini/scatto.dart';
+import 'scontrini/scheda_page.dart';
+import 'scontrini/spesa_page.dart';
 import 'spese/cornice.dart';
 import 'spese/correggi_page.dart';
 import 'spese/elenco_page.dart';
@@ -40,6 +55,10 @@ class _AppState extends ConsumerState<App> {
       errorPageBuilder: (context, state) => _ferma(state, const _NonEsiste()),
     );
     ref.listenManual(sessioneProvider.select((s) => s.value == null), (_, _) => _entratoUscito.value++);
+    // Gli avvisi di questo telefono si ricontrollano a ogni avvio e a ogni accesso
+    ref.listenManual(avvisiProvider, (_, _) {});
+    // Le foto in attesa partono da qualunque pagina si apra, anche toccando un avviso
+    ref.listenManual(codaFotoProvider, (_, _) {});
   }
 
   @override
@@ -88,6 +107,9 @@ class _AppState extends ConsumerState<App> {
 /// 2027-01
 const _mese = r':mese(\d{4}-(?:0[1-9]|1[0-2]))';
 
+/// Un codice fatto dal telefono o dal server.
+const _id = r':id([A-Za-z0-9_-]{1,64})';
+
 final _pagine = [
   StatefulShellRoute.indexedStack(
     pageBuilder: (context, state, telaio) => _ferma(state, _Telaio(telaio)),
@@ -118,22 +140,27 @@ final _pagine = [
           ),
         ],
       ),
-      _arrivera(
-        '/progetti',
-        'Progetti',
-        'Qui vedrai i lavori di casa: il budget, quanto hai speso e quanto resta, con le spese di ognuno.',
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/progetti',
+            pageBuilder: (context, state) => _ferma(state, const ProgettiPage()),
+            routes: [
+              GoRoute(
+                path: _id,
+                pageBuilder: (context, state) => _ferma(state, ProgettoPage(id: state.pathParameters['id']!)),
+              ),
+            ],
+          ),
+        ],
       ),
-      _arrivera(
-        '/ricorrenti',
-        'Ricorrenti',
-        "Qui vedrai bollette e abbonamenti: le prossime date, quanto costano al mese e all'anno, quando disdire.",
-      ),
-      _arrivera('/cerca', 'Cerca', 'Qui troverai una spesa dal negozio, dal periodo, o da quello che hai comprato.'),
+      _ramo('/ricorrenti', const RicorrentiPage()),
+      _ramo('/cerca', const CercaPage()),
     ],
   ),
   GoRoute(
     path: '/nuova',
-    pageBuilder: (context, state) => _sale(context, state, const NuovaPage()),
+    pageBuilder: (context, state) => _sale(context, state, NuovaPage(progetto: state.uri.queryParameters['progetto'])),
     onExit: (context, state) => lasciaBozza(context),
   ),
   GoRoute(
@@ -146,6 +173,26 @@ final _pagine = [
     onExit: (context, state) => lasciaBozza(context),
   ),
   GoRoute(
+    path: '/ricorrenti/nuova',
+    pageBuilder: (context, state) => _sale(context, state, const VocePage()),
+    onExit: (context, state) => lasciaVoce(context),
+  ),
+  GoRoute(
+    path: '/ricorrenti/$_id',
+    pageBuilder: (context, state) => _sale(context, state, VocePage(id: state.pathParameters['id'])),
+    onExit: (context, state) => lasciaVoce(context),
+  ),
+  GoRoute(
+    path: '/scatta',
+    pageBuilder: (context, state) => _sale(context, state, const ScattaPage()),
+    onExit: (context, state) => lasciaScatto(context),
+  ),
+  _scontrino('', (id) => ControllaPage(id: id), lascia: lasciaControlla),
+  _scontrino('/dati', (id) => DatiPage(id: id)),
+  _scontrino('/spesa', (id) => SpesaPage(id: id)),
+  _scontrino('/cassa', (id) => SchedaPage(id: id)),
+  _scontrino('/foto', (id) => FotoPage(id: id)),
+  GoRoute(
     path: '/accesso',
     pageBuilder: (context, state) => _ferma(state, const AccessoPage()),
     // Nella storia del browser lascia il posto alla pagina dopo: una volta entrati, con «indietro» non si torna qui
@@ -156,13 +203,21 @@ final _pagine = [
   ),
 ];
 
-StatefulShellBranch _arrivera(String indirizzo, String titolo, String frase) => StatefulShellBranch(
-  routes: [
-    GoRoute(
-      path: indirizzo,
-      pageBuilder: (context, state) => _ferma(state, _Arrivera(titolo: titolo, frase: frase)),
-    ),
-  ],
+StatefulShellBranch _ramo(String indirizzo, Widget pagina) => StatefulShellBranch(
+  routes: [GoRoute(path: indirizzo, pageBuilder: (context, state) => _ferma(state, pagina))],
+);
+
+/// Le pagine di uno scontrino: `/scontrino/id`, e sotto `/spesa`, `/cassa`, `/foto`.
+/// [lascia] chiede prima di buttare via quello che è scritto: solo da lì si vedono anche «indietro» del browser e il gesto
+/// dal bordo di iPhone.
+GoRoute _scontrino(
+  String dopo,
+  Widget Function(String id) pagina, {
+  Future<bool> Function(BuildContext context, String id)? lascia,
+}) => GoRoute(
+  path: '/scontrino/$_id$dopo',
+  pageBuilder: (context, state) => _sale(context, state, pagina(state.pathParameters['id']!)),
+  onExit: lascia == null ? null : (context, state) => lascia(context, state.pathParameters['id']!),
 );
 
 Page<void> _ferma(GoRouterState state, Widget pagina) => NoTransitionPage(key: state.pageKey, child: pagina);
@@ -270,32 +325,6 @@ class _Voce extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------- le pagine che non ci sono
-
-/// Il posto di una pagina che arriva con i prossimi passi.
-class _Arrivera extends StatelessWidget {
-  const _Arrivera({required this.titolo, required this.frase});
-
-  final String titolo, frase;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    bottom: false,
-    child: SingleChildScrollView(
-      child: Colonna(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Testata(titolo: titolo, sotto: 'non ancora pronta', azioni: const []),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: Text(frase, style: Stile.testo(16, colore: Sistem.medio)),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
 
 class _NonEsiste extends StatelessWidget {
   const _NonEsiste();

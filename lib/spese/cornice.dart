@@ -28,7 +28,7 @@ bool get invioSalva => switch (defaultTargetPlatform) {
 
 /// Il titolo con la crocetta, il contenuto che scorre, e in fondo la frase e i pulsanti. Con la tastiera aperta il
 /// fondo le sta sopra.
-class Cornice extends StatelessWidget {
+class Cornice extends StatefulWidget {
   const Cornice({
     super.key,
     required this.titolo,
@@ -49,7 +49,19 @@ class Cornice extends StatelessWidget {
   final VoidCallback? onSalva;
 
   @override
+  State<Cornice> createState() => _CorniceState();
+}
+
+class _CorniceState extends State<Cornice> {
+  @override
+  void initState() {
+    super.initState();
+    senzaFrasi(context);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final Cornice(:titolo, :corpo, :messaggio, :allarme, :azioni, :onSalva) = widget;
     final salva = invioSalva ? onSalva : null;
     return CallbackShortcuts(
       bindings: {
@@ -102,7 +114,7 @@ class Cornice extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          azioni!,
+                          azioni,
                         ],
                       ),
                     ),
@@ -154,9 +166,12 @@ Future<bool> lasciaBozza(BuildContext context) async {
 
 /// Quello che si è capito, una riga per cosa. Ogni riga si tocca e si corregge.
 class RigheSpesa extends ConsumerWidget {
-  const RigheSpesa(this.valori, {super.key, required this.onCorretta});
+  const RigheSpesa(this.valori, {super.key, this.detrazione, required this.onCorretta});
 
   final FraseLetta valori;
+
+  /// Se va in detrazione. Null: non se ne parla, e la riga non c'è.
+  final bool? detrazione;
   final ValueChanged<Correzioni> onCorretta;
 
   @override
@@ -248,6 +263,13 @@ class RigheSpesa extends ConsumerWidget {
           v.ambito.nome,
           onTap: () => onCorretta(Correzioni(ambito: v.ambito == Ambito.casa ? Ambito.personale : Ambito.casa)),
         ),
+        if (detrazione case final si?)
+          _Riga(
+            'In detrazione',
+            // Dieci rate, e poi cinque anni in cui il fisco può chiederla: la foto non sostituisce la carta
+            si ? 'Sì, tieni la carta fino a fine ${v.data.year + 15}' : 'No',
+            onTap: () => onCorretta(Correzioni(detrazione: !si)),
+          ),
       ],
     );
   }
@@ -297,7 +319,7 @@ class _Riga extends StatelessWidget {
                       : Text(
                           valore,
                           textAlign: TextAlign.end,
-                          maxLines: 3,
+                          maxLines: 4,
                           overflow: TextOverflow.ellipsis,
                           style: aspetto,
                         ),

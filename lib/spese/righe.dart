@@ -37,7 +37,8 @@ String notaConGiorno(Spesa s, Avvio avvio, DateTime oggi) => [
 /// «Alimentari · di casa»
 String nota(Spesa s, Avvio avvio) => maiuscola([doveVa(s, avvio), diChe(s)].where((p) => p.isNotEmpty).join(' · '));
 
-/// L'importo, con la nuvoletta finché la spesa è solo sul telefono, o il segnale se il server non l'ha voluta.
+/// L'importo, con la nuvoletta finché la spesa è solo sul telefono, o il segnale se il server non l'ha voluta. Un rimborso
+/// ha la freccia che torna indietro: il segno meno, da solo, si vede poco.
 class ImportoSpesa extends ConsumerWidget {
   const ImportoSpesa(this.spesa, {super.key});
 
@@ -63,6 +64,11 @@ class ImportoSpesa extends ConsumerWidget {
                     label: 'Da sistemare',
                     child: const Icona(Icone.attenzione, lato: 16, colore: Sistem.forte),
                   ),
+          ),
+        if (spesa.rimborsoDi != null)
+          const Padding(
+            padding: EdgeInsets.only(right: 6),
+            child: Icona(Icone.reso, lato: 14, colore: Sistem.medio),
           ),
         Text(euro(spesa.importo), style: Stile.numeri(14)),
       ],

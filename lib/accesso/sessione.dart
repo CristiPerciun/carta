@@ -110,9 +110,20 @@ class ApiCarta {
 
   String get email => _sessione.email;
 
-  Future<Map<String, dynamic>> chiama(String metodo, String percorso, [Map<String, dynamic>? corpo]) async {
+  Future<Map<String, dynamic>> chiama(String metodo, String percorso, [Map<String, dynamic>? corpo]) =>
+      _conAccesso((token) => _rete.chiama(metodo, '/carta/api$percorso', token: token, corpo: corpo));
+
+  /// Manda una foto o un PDF com'è.
+  Future<Map<String, dynamic>> mandaFile(String percorso, Uint8List file) =>
+      _conAccesso((token) => _rete.chiama('PUT', '/carta/api$percorso', token: token, file: file));
+
+  /// Il contenuto di una foto, di un documento o di uno zip.
+  Future<Uint8List> scarica(String percorso) =>
+      _conAccesso((token) => _rete.scarica('/carta/api$percorso', token: token));
+
+  Future<T> _conAccesso<T>(Future<T> Function(String token) richiesta) async {
     try {
-      return await _rete.chiama(metodo, '/carta/api$percorso', token: _sessione.token, corpo: corpo);
+      return await richiesta(_sessione.token);
     } on ErroreRete catch (e) {
       if (e.tipo == TipoErrore.sessione) _scaduta(_sessione.token);
       rethrow;

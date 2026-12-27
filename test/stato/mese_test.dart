@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:carta/mese/attesa.dart';
+import 'package:carta/scontrini/scontrino.dart';
 
 import 'banco.dart';
 
@@ -185,6 +186,28 @@ void main() {
     final riletto = MeseLetto.daJson(jsonGiro(letto));
     expect(jsonGiro(riletto), jsonGiro(letto));
     expect((riletto.letto, riletto.prima.single), (inizio, prima(5, 50)));
+  });
+
+  test('di «Ti aspettano» si legge a che punto è uno scontrino, e quello che non si conosce si salta', () {
+    final letto = MeseLetto.daJson({
+      'mese': '2027-01',
+      'spese': <Object>[],
+      'prima': <Object>[],
+      'attese': [
+        {'tipo': 'scontrino', 'id': 's', 'titolo': 'Tecnomat', 'importo': null, 'data': null, 'stato': 'illeggibile'},
+        {'tipo': 'garanzia', 'id': 'g', 'titolo': 'Frigorifero', 'scade': '2029-01-16'},
+        {
+          'tipo': 'scontrino',
+          'id': 't',
+          'titolo': 'Conad',
+          'importo': 10,
+          'data': '2027-01-16',
+          'stato': 'nuovo di zecca',
+        },
+      ],
+    });
+    expect([for (final a in letto.attese) (a.id, a.stato)], [('s', StatoScontrino.illeggibile), ('t', null)]);
+    expect(MeseLetto.daJson(jsonGiro(letto)).attese.first.stato, StatoScontrino.illeggibile);
   });
 
   group('la vista', () {

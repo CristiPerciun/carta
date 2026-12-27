@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../comune/giorno.dart';
+import '../comune/icone.dart';
 import '../comune/oggi.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
+import '../scontrini/scatto.dart';
 import 'avvio.dart';
 import 'bozza.dart';
 import 'coda.dart';
@@ -15,7 +17,10 @@ import 'spesa.dart';
 
 /// Una spesa nuova: si scrive come la si direbbe, si guarda come è stata capita, si salva.
 class NuovaPage extends ConsumerStatefulWidget {
-  const NuovaPage({super.key});
+  const NuovaPage({super.key, this.progetto});
+
+  /// L'id del progetto già scelto, quando si arriva da «Aggiungi» nella sua pagina.
+  final String? progetto;
 
   @override
   ConsumerState<NuovaPage> createState() => _NuovaPageState();
@@ -63,12 +68,31 @@ class _NuovaPageState extends ConsumerState<NuovaPage> {
 
   /// La frase com'è stata capita, con sopra le correzioni fatte a mano.
   FraseLetta _valori() {
-    final c = _bozza.correzioni;
-    final v = c.su(
-      leggiFrase(_bozza.frase, oggi: ref.read(oggiProvider), avvio: ref.read(avvioProvider).value ?? const Avvio()),
-    );
+    final c = _bozza.correzioni, avvio = ref.read(avvioProvider).value ?? const Avvio();
+    var letta = leggiFrase(_bozza.frase, oggi: ref.read(oggiProvider), avvio: avvio);
+    // Arrivando da un progetto è già il suo, come se la frase lo dicesse: finché non ne nomina un altro, o non lo si
+    // cambia a mano
+    if (c.progetto == null && letta.progetto == null && avvio.progetto(widget.progetto) != null) {
+      letta = Correzioni(
+        progetto: (widget.progetto,),
+        ambito: Ambito.casa,
+        categoria: letta.categoria ?? avvio.categoria('casa')?.id,
+      ).su(letta);
+    }
+    final v = c.su(letta);
     // Il lavoro di un progetto è di casa, finché non si dice il contrario
     return c.progetto?.$1 != null && c.ambito == null ? const Correzioni(ambito: Ambito.casa).su(v) : v;
+  }
+
+  /// La foto al posto della frase. La fotocamera si apre subito, dentro il tocco: dopo un'attesa iPhone non la aprirebbe.
+  /// Se c'è qualcosa di scritto prima si chiede, e il tocco che vale è quello della risposta.
+  Future<void> _scatta() async {
+    final progetto = _valori().progetto;
+    if (_bozza.piena) {
+      if (!await lasciaBozza(context) || !mounted) return;
+      _frase.clear();
+    }
+    scatta(context, progetto: progetto);
   }
 
   Future<void> _salva() async {
@@ -85,6 +109,7 @@ class _NuovaPageState extends ConsumerState<NuovaPage> {
       ambito: v.ambito,
       pagamento: v.pagamento,
       progetto: v.progetto,
+      detrazione: v.progetto != null && (_bozza.correzioni.detrazione ?? false),
       modificata: DateTime.now().millisecondsSinceEpoch,
     );
     try {
@@ -98,16 +123,21 @@ class _NuovaPageState extends ConsumerState<NuovaPage> {
     _salvata = _bozza;
     ref.read(bozzaProvider.notifier).svuota();
 
-    final oggi = ref.read(oggiProvider), router = GoRouter.of(context);
+    final oggi = ref.read(oggiProvider), router = GoRouter.of(context), da = widget.progetto;
     final fa = giorniTra(spesa.data, oggi);
+    // Nella pagina del progetto si vede subito, se è rimasta sua; nel mese, se è tra le ultime
+    final siVede = da == null ? fa == 0 || fa == 1 : spesa.progetto == da;
     avvisa(
       ScaffoldMessenger.of(context),
       'Salvata: ${nomeEImporto(spesa)}${fa == 0 ? '' : ', ${quando(spesa.data, oggi)}'}',
-      // Tra le ultime del mese si vede subito; una più vecchia va mostrata dov'è
-      azione: fa == 0 || fa == 1 ? null : 'Vedi',
+      azione: siVede ? null : 'Vedi',
       onAzione: () => router.go('/spese/${AnnoMese.di(spesa.data)}'),
     );
-    router.go('/', extra: _id);
+    if (da == null) {
+      router.go('/', extra: _id);
+    } else {
+      router.canPop() ? router.pop() : router.go('/progetti/$da');
+    }
   }
 
   @override
@@ -130,7 +160,18 @@ class _NuovaPageState extends ConsumerState<NuovaPage> {
               ? 'Manca il negozio o che cosa hai comprato'
               : 'Tocca una riga per correggerla'),
       allarme: _errore != null,
-      azioni: Pulsante('Salva la spesa', alto: 56, onTap: v.completa ? _salva : null),
+      azioni: Row(
+        children: [
+          Premibile(
+            onTap: _scatta,
+            etichetta: 'Scatta lo scontrino',
+            bordo: Sistem.bordoForte,
+            child: const SizedBox.square(dimension: 54, child: Center(child: Icona(Icone.foto, lato: 22))),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Pulsante('Salva la spesa', alto: 56, onTap: v.completa ? _salva : null)),
+        ],
+      ),
       corpo: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -174,7 +215,12 @@ class _NuovaPageState extends ConsumerState<NuovaPage> {
             padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
             child: Semantics(header: true, child: Text('Ho capito così', style: Stile.titolo(16))),
           ),
-          RigheSpesa(v, onCorretta: (c) => _cambia(correzioni: _bozza.correzioni.piu(c))),
+          RigheSpesa(
+            v,
+            // Le detrazioni sono per i lavori di casa: di una spesa senza progetto non se ne parla
+            detrazione: v.progetto == null ? null : _bozza.correzioni.detrazione ?? false,
+            onCorretta: (c) => _cambia(correzioni: _bozza.correzioni.piu(c)),
+          ),
         ],
       ),
     );
