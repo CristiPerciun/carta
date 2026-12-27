@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compila l'app in build/web e la copia in ../sv_home/quaderno-sv/app, la cartella che serve il Raspberry. In Git Bash:
+# Compila l'app in build/web e la copia in compilata/, che va nel repository: il Raspberry la prende da lì. In Git Bash:
 #   bash tool/costruisci.sh
 #
 # Rispetto a quello che esce da Flutter:
@@ -10,10 +10,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 compilata=$PWD/build/web
-destinazione=$PWD/../sv_home/quaderno-sv/app   # il servizio sta nel repository sv_home, accanto a questo
+destinazione=$PWD/compilata
 
 ferma() { echo "Costruzione ferma: $1" >&2; exit 1; }
-[ -d "$(dirname "$destinazione")" ] || ferma "accanto a questa cartella non c'è sv_home/quaderno-sv, il servizio"
 
 rm -rf "$compilata"
 # MSYS_NO_PATHCONV: se no Git Bash trasforma /quaderno/ in C:/Program Files/Git/quaderno/.
@@ -64,4 +63,4 @@ echo '* -text' > .gitattributes
 rm -rf "$destinazione"
 cp -r "$compilata" "$destinazione"
 peso=$(du -cb index.html "$codice" "$motore" --exclude=NOTICES | tail -1 | cut -f1)
-echo "Versione $versione in sv_home/quaderno-sv/app: $(grep -c "'sha256-" sw.js) file da tenere nel telefono, $((peso / 1000)) KB"
+echo "Versione $versione in compilata/: $(grep -c "'sha256-" sw.js) file da tenere nel telefono, $((peso / 1000)) KB"

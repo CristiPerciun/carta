@@ -2,7 +2,7 @@
 
 L'app di **Quaderno**: spese, progetti di casa e scontrini. È un'app web in Flutter: si apre da https://<dominio>/quaderno/, si aggiunge alla schermata Home dell'iPhone e si usa anche dal PC. La serve il Raspberry, ma dopo la prima apertura sta nel telefono: si apre subito, anche senza rete o a Raspberry spento.
 
-Qui c'è solo l'app. Il servizio che tiene i dati è `quaderno-sv`, nel repository privato `sv_home`: i due repository vanno tenuti uno accanto all'altro.
+Qui c'è tutta l'app, sorgenti e versione compilata. Il servizio che tiene i dati è `quaderno-sv`, nel repository privato `sv_home`. Per provarli insieme sul PC i due repository vanno tenuti uno accanto all'altro.
 
 ```
 WorkSpace/
@@ -17,6 +17,7 @@ carta/
 ├─ lib/               una cartella per argomento: spese, mese, progetti, accesso, profilo; comune/ è di tutti
 ├─ test/
 ├─ assets/fonts/      i caratteri, dentro l'app: senza rete devono esserci
+├─ compilata/        la versione pronta, quella che serve il Raspberry: la fa tool/costruisci.sh, a mano non si tocca
 ├─ web/
 │  ├─ index.html      la pagina attorno all'app: avvio, spazi dell'iPhone, quando passare a una versione nuova
 │  ├─ sw.js           conserva l'app nel telefono e scarica le versioni nuove
@@ -41,7 +42,7 @@ Poi apri http://127.0.0.1:8768/quaderno/. Con `flutter run -d chrome` l'app si a
 
 ## Costruire una versione
 
-`bash tool/costruisci.sh` compila, lascia il risultato in `build/web` e lo copia in `../sv_home/quaderno-sv/app`, che va nel repository `sv_home`: il Raspberry serve quella cartella. Se manca qualcosa si ferma e dice che cosa, senza toccare la versione di prima.
+`bash tool/costruisci.sh` compila, lascia il risultato in `build/web` e lo copia in `compilata/`, che va nel repository insieme ai sorgenti. Se manca qualcosa si ferma e dice che cosa, senza toccare la versione di prima. Dopo il push, il Raspberry prende la versione nuova da solo entro qualche minuto.
 
 Poi `node tool/prova.mjs` la apre in Edge e controlla che parta, che stia dentro gli spazi dell'iPhone, che non chieda niente fuori e che si riapra a server spento. **Va fatto sempre dopo un aggiornamento di Flutter**: la pagina corregge due abitudini della 3.47.9 (i commenti in `web/index.html` dicono quali), e un'altra versione potrebbe averne di diverse.
 

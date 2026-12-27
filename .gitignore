@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Requisiti, architettura, ricerca e avvio della prova: restano sul PC, perché questo repository è pubblico
+/documenti/
+/.claude/

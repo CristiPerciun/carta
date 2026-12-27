@@ -1,5 +1,5 @@
 // Controlla la versione appena costruita, in un Edge senza finestre che si finge un iPhone:
-//   node tool/prova.mjs [cartella]        (se non la si dice, ../sv_home/quaderno-sv/app)
+//   node tool/prova.mjs [cartella]        (se non la si dice, compilata/)
 // L'app parte, sta dentro gli spazi del telefono, non chiede niente fuori nemmeno per un'emoji, e a server spento si
 // riapre. Serve soprattutto dopo un aggiornamento di Flutter. Non tocca il servizio vero né i suoi dati.
 import http from 'node:http';
@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join, extname, resolve } from 'node:path';
 
-const cartella = resolve(process.argv[2] ?? join(import.meta.dirname, '../../sv_home/quaderno-sv/app'));
+const cartella = resolve(process.argv[2] ?? join(import.meta.dirname, '../compilata'));
 const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const tipi = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' };
 const alto = 793, barraHome = 34; // iPhone 15 dalla schermata Home, sotto la barra di stato
