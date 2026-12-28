@@ -54,6 +54,23 @@ class Operazione {
   Map<String, dynamic> toJson() => {'n': n, 'prima': prima, 'dopo': dopo, 'errore': errore, 'nuova': nuova};
 }
 
+/// Queste [spese], dalla più recente, dopo [o]: la spesa al suo posto, spostata se ha cambiato giorno, o via se è stata tolta o non
+/// è più [sua]. Applicarla due volte è come una.
+List<Spesa> conOperazione(List<Spesa> spese, Operazione o, bool Function(Spesa s) sua) {
+  final dopo = o.dopo, qui = spese.indexWhere((s) => s.id == o.id);
+  // Corretta altrove dopo di qui: il server terrà quella
+  if (dopo != null && qui >= 0 && spese[qui].modificata > dopo.modificata) return spese;
+  final nuove = [
+    for (final s in spese)
+      if (s.id != o.id) s,
+  ];
+  if (dopo != null && sua(dopo)) {
+    final posto = qui >= 0 && spese[qui].data == dopo.data ? qui : nuove.indexWhere((s) => !s.data.isAfter(dopo.data));
+    nuove.insert(posto < 0 ? nuove.length : posto, dopo);
+  }
+  return nuove;
+}
+
 /// Quello che la coda cambierà davvero sul server, che ai rimborsi pensa da solo: una spesa tolta si porta via i suoi, e
 /// una che cambia progetto se li porta dietro. [note] sono le spese ricordate, senza la coda.
 List<Operazione> effetti(List<Operazione> coda, Iterable<Spesa> note) {

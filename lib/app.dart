@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import 'accesso/accesso_page.dart';
 import 'accesso/sessione.dart';
+import 'anno/anno_page.dart';
+import 'anno/categoria_page.dart';
 import 'avvisi/avvisi.dart';
 import 'cerca/cerca_page.dart';
 import 'comune/giorno.dart';
@@ -107,6 +109,9 @@ class _AppState extends ConsumerState<App> {
 /// 2027-01
 const _mese = r':mese(\d{4}-(?:0[1-9]|1[0-2]))';
 
+/// 2027
+const _anno = r':anno(20\d{2})';
+
 /// Un codice fatto dal telefono o dal server.
 const _id = r':id([A-Za-z0-9_-]{1,64})';
 
@@ -135,6 +140,20 @@ final _pagine = [
                   key: const ValueKey('spese'),
                   child: ElencoPage(mese: AnnoMese.da(state.pathParameters['mese']!)),
                 ),
+              ),
+              GoRoute(path: 'anno', pageBuilder: _annoPage),
+              GoRoute(
+                path: 'anno/$_anno',
+                pageBuilder: _annoPage,
+                routes: [
+                  GoRoute(
+                    path: _id,
+                    pageBuilder: (context, state) => _ferma(
+                      state,
+                      CategoriaPage((anno: int.parse(state.pathParameters['anno']!), id: state.pathParameters['id']!)),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -202,6 +221,12 @@ final _pagine = [
     },
   ),
 ];
+
+/// La stessa pagina per tutti gli anni: toccandone uno cambiano le cifre, e le barre passano da un colore all'altro.
+Page<void> _annoPage(BuildContext context, GoRouterState state) => NoTransitionPage(
+  key: const ValueKey('anno'),
+  child: AnnoPage(anno: int.tryParse(state.pathParameters['anno'] ?? '')),
+);
 
 StatefulShellBranch _ramo(String indirizzo, Widget pagina) => StatefulShellBranch(
   routes: [GoRoute(path: indirizzo, pageBuilder: (context, state) => _ferma(state, pagina))],

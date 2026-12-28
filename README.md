@@ -14,7 +14,7 @@ WorkSpace/
 
 ```
 carta/
-├─ lib/               una cartella per argomento: spese, mese, scontrini, progetti, ricorrenti, cerca, avvisi, accesso, profilo;
+├─ lib/               una cartella per argomento: spese, mese, anno, scontrini, progetti, ricorrenti, cerca, avvisi, accesso, profilo;
 │                     comune/ è di tutti
 ├─ test/
 ├─ assets/fonts/      i caratteri, dentro l'app: senza rete devono esserci
@@ -61,7 +61,7 @@ Il server deve servire la cartella così com'è, con `Cache-Control: no-cache`, 
 
 **Si registra, non si amministra.** Le spese scritte e le foto degli scontrini si salvano sempre sul telefono (IndexedDB) e partono da sole appena si può: le spese da `lib/spese/archivio.dart`, le foto da `lib/scontrini/coda_foto.dart`, un pezzo alla volta e riprendendo da quello che manca. Rimandare la stessa cosa non crea doppioni: gli id li fa il telefono.
 
-Mese, progetti e ricorrenti mostrano gli ultimi dati visti, e lo dicono. Gli scontrini che si possono ancora rendere si riaprono anche in un negozio dove non c'è campo, con la scheda per la cassa. Tutto il resto vuole il server: se non risponde l'app lo dice, e quello che è scritto resta sulla pagina.
+Mese, anni, progetti e ricorrenti mostrano gli ultimi dati visti, e lo dicono. Gli scontrini che si possono ancora rendere si riaprono anche in un negozio dove non c'è campo, con la scheda per la cassa. Tutto il resto vuole il server: se non risponde l'app lo dice, e quello che è scritto resta sulla pagina.
 
 ## L'accesso
 

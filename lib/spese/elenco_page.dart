@@ -104,7 +104,11 @@ class _ElencoPageState extends ConsumerState<ElencoPage> {
                           ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-                          child: _Linguette(scelto: _filtro, onScelta: (f) => setState(() => _filtro = f)),
+                          child: Linguette(
+                            {for (final f in _Filtro.values) f: f.nome},
+                            scelta: _filtro,
+                            onScelta: (f) => setState(() => _filtro = f),
+                          ),
                         ),
                         if (spese == null || spese.isEmpty)
                           Padding(
@@ -188,35 +192,6 @@ class _Totale extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Linguette extends StatelessWidget {
-  const _Linguette({required this.scelto, required this.onScelta});
-
-  final _Filtro scelto;
-  final ValueChanged<_Filtro> onScelta;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 2,
-    children: [
-      for (final f in _Filtro.values)
-        Premibile(
-          onTap: () => onScelta(f),
-          selezionato: f == scelto,
-          fondo: f == scelto ? Sistem.riquadro : Colors.transparent,
-          raggio: 4,
-          margine: const EdgeInsets.symmetric(vertical: 4),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
-            child: Text(
-              f.nome,
-              style: Stile.testo(14, colore: f == scelto ? Sistem.forte : Sistem.tenue, peso: FontWeight.w500),
-            ),
-          ),
-        ),
-    ],
-  );
 }
 
 class _Riga extends StatelessWidget {

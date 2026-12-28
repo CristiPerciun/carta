@@ -43,14 +43,17 @@ class SuUnaRiga extends StatelessWidget {
 
 /// In cima alle pagine del mese: il nome grande, una riga piccola sotto, i pulsanti a destra.
 class Testata extends StatelessWidget {
-  const Testata({super.key, required this.titolo, required this.sotto, required this.azioni});
+  const Testata({super.key, required this.titolo, required this.sotto, required this.azioni, this.spazio = 14});
 
   final String titolo, sotto;
   final List<Widget> azioni;
 
+  /// Quello che la stacca dal resto della pagina.
+  final double spazio;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
+    padding: EdgeInsets.fromLTRB(20, 16, 16, spazio),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -348,6 +351,38 @@ class Titoletto extends StatelessWidget {
           ),
       ],
     ),
+  );
+}
+
+/// Poche viste della stessa pagina, una accanto all'altra. Quella che si guarda ha il fondo.
+class Linguette<T> extends StatelessWidget {
+  const Linguette(this.voci, {super.key, required this.scelta, required this.onScelta});
+
+  /// Ognuna con il suo nome, nell'ordine in cui si vedono.
+  final Map<T, String> voci;
+  final T scelta;
+  final ValueChanged<T> onScelta;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 2,
+    children: [
+      for (final MapEntry(key: voce, value: nome) in voci.entries)
+        Premibile(
+          onTap: () => onScelta(voce),
+          selezionato: voce == scelta,
+          fondo: voce == scelta ? Sistem.riquadro : Colors.transparent,
+          raggio: 4,
+          margine: const EdgeInsets.symmetric(vertical: 4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7.5),
+            child: Text(
+              nome,
+              style: Stile.testo(14, colore: voce == scelta ? Sistem.forte : Sistem.tenue, peso: FontWeight.w500),
+            ),
+          ),
+        ),
+    ],
   );
 }
 

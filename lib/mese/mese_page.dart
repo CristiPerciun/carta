@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../accesso/sessione.dart';
+import '../anno/viste.dart';
 import '../comune/euro.dart';
 import '../comune/giorno.dart';
 import '../comune/icone.dart';
@@ -101,7 +102,9 @@ class _MesePageState extends ConsumerState<MesePage> {
                   titolo: maiuscola(mese.nome),
                   sotto: '${nomeGiorno(oggi)} ${oggi.day} · ${oggi.year}',
                   azioni: [PulsanteIcona(Icone.profilo, etichetta: 'Profilo', onTap: () => apriProfilo(context))],
+                  spazio: 6,
                 ),
+                const Viste(anno: false),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: Column(

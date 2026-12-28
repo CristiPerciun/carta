@@ -99,7 +99,10 @@ class DettaglioProgetto {
   /// volte la stessa operazione è come una. [note] sono le altre spese che si conoscono: servono per i rimborsi di una
   /// spesa che arriva da un altro progetto.
   DettaglioProgetto con(List<Operazione> coda, [Iterable<Spesa> note = const []]) {
-    final dopo = effetti(coda, [...note, ...spese]).fold(spese, _conSpesa);
+    final dopo = effetti(coda, [
+      ...note,
+      ...spese,
+    ]).fold(spese, (spese, o) => conOperazione(spese, o, (s) => s.progetto == progetto.id));
     return DettaglioProgetto(
       progetto: progetto.con(speso: dopo.fold(0, (somma, s) => somma! + s.importo), spese: dopo.length),
       spese: dopo,
@@ -109,24 +112,6 @@ class DettaglioProgetto {
           if (dopo.any((s) => s.id == d.spesa && s.detrazione)) d,
       ],
     );
-  }
-
-  /// La spesa al suo posto, spostata se ha cambiato giorno, o via se è stata tolta o portata altrove: come nel mese.
-  List<Spesa> _conSpesa(List<Spesa> spese, Operazione o) {
-    final dopo = o.dopo, qui = spese.indexWhere((s) => s.id == o.id);
-    // Corretta altrove dopo di qui: il server terrà quella
-    if (dopo != null && qui >= 0 && spese[qui].modificata > dopo.modificata) return spese;
-    final nuove = [
-      for (final s in spese)
-        if (s.id != o.id) s,
-    ];
-    if (dopo != null && dopo.progetto == progetto.id) {
-      final posto = qui >= 0 && spese[qui].data == dopo.data
-          ? qui
-          : nuove.indexWhere((s) => !s.data.isAfter(dopo.data));
-      nuove.insert(posto < 0 ? nuove.length : posto, dopo);
-    }
-    return nuove;
   }
 }
 
