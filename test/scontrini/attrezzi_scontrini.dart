@@ -66,7 +66,7 @@ class Fuori {
       depositoProvider.overrideWithValue(deposito),
       schermoAccesoProvider.overrideWithValue(schermo.add),
       condividiProvider.overrideWithValue((byte, nome, tipo) async => condivisi.add('$nome $tipo ${byte.length}')),
-      prendiFileProvider.overrideWithValue(({bool fotocamera = false}) async {
+      prendiFileProvider.overrideWithValue(({bool fotocamera = false, int massimo = pesoMassimo}) async {
         aperte.add(fotocamera ? 'fotocamera' : 'file');
         final scelta = scelte.isEmpty ? null : scelte.removeAt(0);
         if (scelta is ErroreFile) throw scelta;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../comune/euro.dart';
 import '../comune/icone.dart';
@@ -9,6 +10,10 @@ import '../comune/parole.dart';
 import '../comune/parti.dart';
 import '../comune/rete.dart';
 import '../comune/tema.dart';
+import '../garanzie/frasi.dart';
+import '../garanzie/garanzia.dart';
+import '../garanzie/garanzie.dart';
+import '../ricorrenti/frasi.dart' show alDi;
 import '../spese/apri.dart';
 import '../spese/cornice.dart';
 import 'cerca.dart';
@@ -42,6 +47,13 @@ class _CercaPageState extends ConsumerState<CercaPage> {
   Widget build(BuildContext context) {
     final r = ref.watch(ricercaProvider), oggi = ref.watch(oggiProvider);
     final trovati = r.trovati ?? const <Trovato>[];
+    // Di una garanzia la ricerca dice solo qual è: il resto è nell'elenco, che il telefono ha già o prende adesso
+    final garanzie = r.garanzie.isEmpty
+        ? const <Garanzia>[]
+        : [
+            for (final g in ref.watch(vistaGaranzieProvider).value?.garanzie ?? const <Garanzia>[])
+              if (r.garanzie.contains(g.id)) g,
+          ];
     ref.listen(ricercaProvider, (prima, dopo) {
       // Risposte nuove: si guardano dalla prima
       final pagina = PrimaryScrollController.maybeOf(context);
@@ -116,6 +128,17 @@ class _CercaPageState extends ConsumerState<CercaPage> {
               ),
             ),
           ),
+          SliverList.list(
+            children: [
+              for (final g in garanzie)
+                Colonna(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: _Garanzia(g, oggi: oggi),
+                  ),
+                ),
+            ],
+          ),
           SliverPadding(
             padding: const EdgeInsets.only(bottom: 16),
             sliver: SliverList.builder(
@@ -165,7 +188,7 @@ class _CercaPageState extends ConsumerState<CercaPage> {
           ? 'Prova con «silicone», «conad» o «29,80»'
           : r.trovati == null
           ? 'Cerco…'
-          : r.trovati!.isEmpty
+          : r.trovati!.isEmpty && r.garanzie.isEmpty
           ? 'Niente con queste parole. Prova con il nome del negozio, o con una parola sola.'
           : _quanti(r),
       style: Stile.testo(13, colore: Sistem.tenue),
@@ -178,15 +201,49 @@ class _CercaPageState extends ConsumerState<CercaPage> {
     );
   }
 
-  /// «2 articoli», «3 articoli, 1 spesa», «I 60 più recenti di 83»
+  /// «2 articoli», «1 garanzia, 3 articoli, 1 spesa», «I 60 più recenti di 83»
   static String _quanti(Ricerca r) {
     final tutti = r.trovati!.length, articoli = r.trovati!.where((t) => t.articolo).length, spese = tutti - articoli;
+    final garanzie = r.garanzie.length;
     if (r.altri > 0) return 'I $tutti più recenti di ${tutti + r.altri}';
     return [
+      if (garanzie > 0) garanzie == 1 ? '1 garanzia' : '$garanzie garanzie',
       if (articoli > 0) articoli == 1 ? '1 articolo' : '$articoli articoli',
       if (spese > 0) quanteSpese(spese),
     ].join(', ');
   }
+}
+
+/// Una cosa in garanzia: porta alla sua pagina, con lo scontrino e il libretto.
+class _Garanzia extends StatelessWidget {
+  const _Garanzia(this.garanzia, {required this.oggi});
+
+  final Garanzia garanzia;
+  final DateTime oggi;
+
+  @override
+  Widget build(BuildContext context) => Premibile(
+    onTap: () => context.push('/garanzie/${garanzia.id}'),
+    fondo: Sistem.scheda,
+    bordo: Sistem.bordo,
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          const Icona(Icone.scudo),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DueRighe(
+              garanzia.nome,
+              garanzia.finita(oggi) ? fraseFinita(garanzia, oggi) : 'In garanzia fino ${alDi(garanzia.finoAl, oggi)}',
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Icona(Icone.avanti, lato: 18),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Riga extends StatelessWidget {

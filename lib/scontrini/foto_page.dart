@@ -73,9 +73,12 @@ class FotoPage extends ConsumerWidget {
 /// I pezzi di uno scontrino da guardare da vicino: si ingrandiscono con due dita, con la rotella o toccando due volte, e
 /// se sono più d'uno si sfogliano.
 class VistaFoto extends ConsumerStatefulWidget {
-  const VistaFoto(this.foto, {super.key, this.larga = false});
+  const VistaFoto(this.foto, {super.key, this.larga = false, this.nome = 'scontrino'});
 
   final List<FotoScontrino> foto;
+
+  /// Come si chiama un PDF quando lo si apre fuori da qui.
+  final String nome;
 
   /// Larga quanto il posto che ha, e si scorre: serve mentre si ricopiano i dati. Se no si vede intera.
   final bool larga;
@@ -118,7 +121,10 @@ class _VistaFotoState extends ConsumerState<VistaFoto> {
             }),
             itemBuilder: (context, i) => _Pezzo(
               widget.foto[i],
-              nome: quante == 1 ? 'La foto dello scontrino' : 'Pezzo ${i + 1} di $quante',
+              nome: quante > 1
+                  ? 'Pezzo ${i + 1} di $quante'
+                  : (widget.nome == 'scontrino' ? 'La foto dello scontrino' : widget.nome),
+              file: widget.nome,
               larga: widget.larga,
               onIngrandita: (si) => setState(() => _ingrandita = si),
             ),
@@ -147,10 +153,10 @@ class _VistaFotoState extends ConsumerState<VistaFoto> {
 }
 
 class _Pezzo extends ConsumerStatefulWidget {
-  const _Pezzo(this.foto, {required this.nome, required this.larga, required this.onIngrandita});
+  const _Pezzo(this.foto, {required this.nome, required this.file, required this.larga, required this.onIngrandita});
 
   final FotoScontrino foto;
-  final String nome;
+  final String nome, file;
   final bool larga;
   final ValueChanged<bool> onIngrandita;
 
@@ -193,7 +199,7 @@ class _PezzoState extends ConsumerState<_Pezzo> {
   Future<void> _apri(Uint8List byte) async {
     try {
       // Prima di ogni attesa: siamo ancora dentro il tocco
-      await ref.read(condividiProvider)(byte, 'scontrino.pdf', 'application/pdf');
+      await ref.read(condividiProvider)(byte, '${widget.file}.pdf', 'application/pdf');
     } catch (e) {
       if (mounted) setState(() => _errore = fraseErrore(e));
     }

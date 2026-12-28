@@ -16,7 +16,7 @@ class Esporta extends ConsumerWidget {
       'Esporta tutto',
       che: const (percorso: '/esporta.zip', contenuto: ''),
       nome: 'Carta ${iso(ref.watch(oggiProvider))}.zip',
-      dentro: 'Spese, progetti, ricorrenti e articoli in tabelle, più tutti i documenti.',
+      dentro: 'Spese, progetti, ricorrenti, articoli e garanzie in tabelle, più tutti i documenti.',
     ),
   );
 }

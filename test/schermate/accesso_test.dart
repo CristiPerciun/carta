@@ -63,7 +63,7 @@ void main() {
     expect(find.byType(MesePage), findsOneWidget);
   });
 
-  testWidgets('se la password è sbagliata lo dice, e resta quello che era scritto', (tester) async {
+  testWidgets('A3: se la password è sbagliata lo dice, e resta quello che era scritto', (tester) async {
     schermo(tester, const Size(390, 844));
     await apri(tester, sessione: fuori(rifiuto: sbagliata));
     await compila(tester);
@@ -213,7 +213,7 @@ void main() {
     expect(find.ancestor(of: find.byType(TextField).first, matching: find.byType(AutofillGroup)), findsOneWidget);
   });
 
-  group('dopo essere entrati si va dove si stava andando:', () {
+  group('A2: dopo essere entrati si va dove si stava andando:', () {
     testWidgets("l'elenco di un mese", (tester) async {
       schermo(tester, const Size(390, 844));
       await apri(tester, indirizzo: '/spese/2026-12', sessione: fuori());
@@ -253,7 +253,9 @@ void main() {
     });
   });
 
-  testWidgets('finché non si sa chi è entrato non si mostra niente, poi si va dritti al posto giusto', (tester) async {
+  testWidgets('A1: finché non si sa chi è entrato non si mostra niente, poi si va dritti al posto giusto', (
+    tester,
+  ) async {
     schermo(tester, const Size(390, 844));
     final lenta = Future<Sessione?>.delayed(const Duration(milliseconds: 400), () => io);
     await apri(tester, indirizzo: '/spese/2027-01', sessione: FintaSessione(lenta), aspetta: false);

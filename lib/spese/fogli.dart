@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../comune/euro.dart';
+import '../comune/fuori.dart';
 import '../comune/icone.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
@@ -36,6 +37,24 @@ Future<String?> chiediDescrizione(BuildContext context, String attuale) => apriF
   ),
 );
 
+/// L'indirizzo di una pagina, com'è scritto. Null se si è chiuso il foglio.
+Future<String?> chiediPagina(BuildContext context, {required String titolo, required String attuale}) =>
+    apriFoglio<String>(
+      context,
+      titolo: titolo,
+      contenuto: (context) => _FoglioTesto<String>(
+        iniziale: attuale,
+        leggi: (testo) => switch (indirizzoDi(testo)) {
+          final Uri u when u.isScheme('http') || u.isScheme('https') => testo.trim(),
+          _ => null,
+        },
+        aiuto: 'Copialo dalla barra del browser, per esempio www.esempio.it/libretto',
+        stile: Stile.testo(16, colore: Sistem.forte),
+        tastiera: TextInputType.url,
+        lunghezza: 500,
+      ),
+    );
+
 class _FoglioTesto<T extends Object> extends StatefulWidget {
   const _FoglioTesto({
     required this.iniziale,
@@ -44,6 +63,7 @@ class _FoglioTesto<T extends Object> extends StatefulWidget {
     required this.stile,
     this.tastiera,
     this.maiuscole = TextCapitalization.none,
+    this.lunghezza = 120,
   });
 
   final String iniziale;
@@ -56,6 +76,7 @@ class _FoglioTesto<T extends Object> extends StatefulWidget {
   final TextStyle stile;
   final TextInputType? tastiera;
   final TextCapitalization maiuscole;
+  final int lunghezza;
 
   @override
   State<_FoglioTesto<T>> createState() => _FoglioTestoState<T>();
@@ -99,7 +120,7 @@ class _FoglioTestoState<T extends Object> extends State<_FoglioTesto<T>> {
         textCapitalization: widget.maiuscole,
         textInputAction: TextInputAction.done,
         autocorrect: false,
-        inputFormatters: [LengthLimitingTextInputFormatter(120)],
+        inputFormatters: [LengthLimitingTextInputFormatter(widget.lunghezza)],
         onChanged: (_) {
           if (_sbagliato) setState(() => _sbagliato = false);
         },

@@ -28,7 +28,8 @@ class _Ricordati {
   final String _tutti;
   final DateTime _oggi;
 
-  /// Per quanto si tiene uno scontrino che non ha un limite per il reso.
+  /// Per quanti giorni si tiene uno scontrino che non ha un limite per il reso, o che si è aperto mentre era in garanzia: chi
+  /// va in negozio di solito l'ha guardato prima di uscire di casa.
   static const _senzaLimite = 60;
 
   Future<Scontrino?> leggi(String id) async {
@@ -46,7 +47,7 @@ class _Ricordati {
   /// ci riesce si va avanti: sul server c'è.
   Future<void> tieni(String id, [Map<String, dynamic>? risposta]) async {
     try {
-      final fino = risposta == null ? null : _fino(Scontrino.daJson(risposta));
+      final fino = risposta == null ? null : _fino(Scontrino.daJson(risposta), _oggi);
       final voci = await _deposito.leggi(_tutti);
       await _deposito.scrivi({
         for (final MapEntry(:key, :value) in voci.entries)
@@ -61,9 +62,14 @@ class _Ricordati {
   }
 
   /// L'ultimo giorno in cui può servire, o null se non serve.
-  static DateTime? _fino(Scontrino s) {
+  static DateTime? _fino(Scontrino s, DateTime oggi) {
     if (s.stato != StatoScontrino.confermato) return null;
-    return s.resoEntro ?? s.data?.add(const Duration(days: _senzaLimite));
+    final date = [
+      ?s.resoEntro ?? (s.data == null ? null : piuGiorni(s.data!, _senzaLimite)),
+      if (s.legge case final legge? when !legge.isBefore(oggi))
+        if (piuGiorni(oggi, _senzaLimite) case final tra) legge.isBefore(tra) ? legge : tra,
+    ];
+    return date.isEmpty ? null : date.reduce((a, b) => b.isAfter(a) ? b : a);
   }
 
   bool _scaduto(String voce) {

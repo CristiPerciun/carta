@@ -314,11 +314,49 @@ class Sottolineata extends StatelessWidget {
   );
 }
 
-/// Il nome di una parte della pagina, con un'azione a destra se serve: «Spese» e «Aggiungi».
-class Titoletto extends StatelessWidget {
-  const Titoletto(this.scritta, {super.key, this.azione, this.onAzione, this.sopra = 20});
+/// Una scritta grande che va a capo tra una parola e l'altra, mai a metà di una: se la più lunga non ci sta, si stringono tutte.
+class ParoleIntere extends StatelessWidget {
+  const ParoleIntere(this.scritta, {super.key, required this.stile, this.righe});
 
   final String scritta;
+  final TextStyle stile;
+
+  /// Quante righe al massimo; null se quante ne servono.
+  final int? righe;
+
+  @override
+  Widget build(BuildContext context) {
+    final scala = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, c) {
+        var larga = 0.0;
+        for (final parola in scritta.split(' ')) {
+          final p = TextPainter(
+            text: TextSpan(text: parola, style: stile),
+            textDirection: TextDirection.ltr,
+            textScaler: scala,
+          )..layout();
+          larga = max(larga, p.width);
+          p.dispose();
+        }
+        final parte = larga > c.maxWidth ? c.maxWidth / larga * .98 : 1.0;
+        return Text(
+          scritta,
+          style: stile.copyWith(fontSize: stile.fontSize! * parte, letterSpacing: (stile.letterSpacing ?? 0) * parte),
+          maxLines: righe,
+          overflow: righe == null ? null : TextOverflow.ellipsis,
+        );
+      },
+    );
+  }
+}
+
+/// Il nome di una parte della pagina, con un'azione a destra se serve: «Spese» e «Aggiungi». [sotto]: una riga che la spiega.
+class Titoletto extends StatelessWidget {
+  const Titoletto(this.scritta, {super.key, this.sotto, this.azione, this.onAzione, this.sopra = 20});
+
+  final String scritta;
+  final String? sotto;
   final String? azione;
   final VoidCallback? onAzione;
 
@@ -334,7 +372,13 @@ class Titoletto extends StatelessWidget {
         Expanded(
           child: Padding(
             padding: EdgeInsets.fromLTRB(4, sopra, 4, 8),
-            child: Semantics(header: true, child: Text(scritta, style: Stile.titolo(16))),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(header: true, child: Text(scritta, style: Stile.titolo(16))),
+                if (sotto != null) Text(sotto!, style: Stile.testo(13, colore: Sistem.tenue)),
+              ],
+            ),
           ),
         ),
         if (azione != null)

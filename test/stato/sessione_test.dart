@@ -34,7 +34,7 @@ void main() {
     expect(t.deposito.voci, isEmpty);
   });
 
-  prova('un account senza profilo si scopre subito, e quell\'accesso non resta aperto', (async, server) {
+  prova('A4: un account senza profilo si scopre subito, e quell\'accesso non resta aperto', (async, server) {
     server.ammessi = {};
     final t = Telefono(server, entrato: false);
     expect(() => aspetta(async, entra(t)), errore(TipoErrore.nonAmmesso, 'Qui non hai un profilo'));

@@ -813,26 +813,32 @@ class _Altro extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = bozza.adesso, oggi = ref.watch(oggiProvider), entro = bozza.resoEntro, data = bozza.data;
-    final giorni = s.giorniReso ?? 0;
+    final giorni = s.giorniReso ?? 0, termine = s.termine;
     final categoria = avvio.categoria(bozza.categoria(avvio)), ambito = bozza.ambito(avvio);
     return Scheda(
       righe: [
         RigaIcona(
           Icone.reso,
           entro == null
-              ? giorni == 0
+              ? s.giorniReso == 0
                     ? 'Non si può rendere'
                     : 'Reso'
               : giorniTra(oggi, entro) < 0
               ? 'Il reso è finito ${ilGiorno(entro, oggi)}'
               : 'Reso fino ${alGiorno(entro, oggi)}',
+          // Null: non li ha scelti nessuno. Confermando, il servizio guarda se conosce il negozio
+          sotto: s.giorniReso == null
+              ? 'Se conosco il negozio, i giorni li metto io'
+              : giorni > 0 && giorni == termine?.giorni
+              ? 'Sono i giorni che dà ${termine!.negozio}'
+              : null,
           dopo: Text(
             giorni == 0 ? 'scegli' : (giorni == 1 ? '1 giorno' : '$giorni giorni'),
             style: Stile.testo(13, colore: Sistem.tenue),
           ),
           onTap: () async {
-            final scelti = await chiediGiorniReso(context, s.giorniReso);
-            if (scelti != null) onCambia((b) => b.correggi((s) => s.con(giorniReso: () => scelti.$1)));
+            final scelti = await chiediGiorniReso(context, s.giorniReso, termine: termine);
+            if (scelti != null) onCambia((b) => b.correggi((s) => s.con(giorniReso: () => scelti)));
           },
         ),
         RigaIcona(

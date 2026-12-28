@@ -58,6 +58,10 @@ class Rete {
   /// Una foto, un PDF o uno zip possono metterci di più, con una rete lenta.
   static const attesaFile = Duration(seconds: 90);
 
+  /// Mentre un file parte non si sente niente: per uno da 25 MB, da un megabit al secondo in su, ci vuole più di
+  /// [attesaFile].
+  static Duration attesaPer(int byte) => attesaFile + Duration(seconds: byte ~/ 125000);
+
   /// L'oggetto JSON della risposta. Ogni altro esito è un [ErroreRete], con la frase del server se ne ha una.
   /// Al posto di [corpo] si può mandare un [file] com'è.
   Future<Map<String, dynamic>> chiama(
@@ -67,7 +71,7 @@ class Rete {
     Map<String, dynamic>? corpo,
     Uint8List? file,
   }) async {
-    final risposta = await _manda(metodo, percorso, token, corpo, file, file == null ? attesa : attesaFile);
+    final risposta = await _manda(metodo, percorso, token, corpo, file, file == null ? attesa : attesaPer(file.length));
     final json = _json(risposta);
     return json is Map<String, dynamic> ? json : throw _nonCapita;
   }

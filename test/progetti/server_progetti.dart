@@ -8,6 +8,7 @@ import 'package:carta/comune/condividi.dart';
 import 'package:carta/comune/euro.dart';
 import 'package:carta/comune/eventi.dart';
 import 'package:carta/comune/file.dart';
+import 'package:carta/comune/fuori.dart';
 import 'package:carta/spese/dizionario.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -266,18 +267,26 @@ class AppVera {
   /// Quante volte si è aperta la scelta di un file, e con la fotocamera o no.
   final scelte = <bool>[];
 
+  /// Quanto poteva pesare al massimo l'ultimo file da scegliere.
+  int? massimo;
+
+  /// Gli indirizzi aperti fuori dall'app.
+  final fuori = <String>[];
+
   late final List<Override> _finti = [
+    apriFuoriProvider.overrideWithValue((indirizzo) => fuori.add('$indirizzo')),
     clientProvider.overrideWithValue(server.client),
     depositoProvider.overrideWithValue(telefono.deposito),
     oraProvider.overrideWithValue(server.adesso),
     risveglioProvider.overrideWithValue(telefono.risveglio.stream),
     condividiProvider.overrideWithValue((byte, nome, tipo) async {
       if (guastoCondividi != null) throw guastoCondividi!;
-      expect(tipo, 'application/zip');
+      expect(tipo, nome.endsWith('.pdf') ? 'application/pdf' : 'application/zip');
       condivisi.add((nome, utf8.decode(byte)));
     }),
-    prendiFileProvider.overrideWithValue(({bool fotocamera = false}) {
+    prendiFileProvider.overrideWithValue(({bool fotocamera = false, int massimo = pesoMassimo}) {
       scelte.add(fotocamera);
+      this.massimo = massimo;
       return scelta?.call() ?? Future.value();
     }),
   ];

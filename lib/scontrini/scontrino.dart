@@ -164,6 +164,19 @@ class FotoScontrino {
   bool get pdf => tipo == 'application/pdf';
 }
 
+/// Che cosa dichiara il negozio a chi ci ripensa, letto sul suo sito. Senza [giorni] non ne dà, o decide caso per caso: lo dice
+/// la [frase].
+@immutable
+class Termine {
+  const Termine({required this.negozio, this.giorni, required this.frase});
+
+  factory Termine.daJson(Map<String, dynamic> j) =>
+      Termine(negozio: j['negozio'] as String, giorni: j['giorni'] as int?, frase: j['frase'] as String);
+
+  final String negozio, frase;
+  final int? giorni;
+}
+
 /// Quello che non si sa è null: negli scontrini letti male, o da compilare, può mancare tutto.
 @immutable
 class Scontrino {
@@ -193,6 +206,8 @@ class Scontrino {
     this.giorniReso,
     this.resoEntro,
     this.resoChiuso = false,
+    this.termine,
+    this.legge,
     this.articoli = const [],
     this.foto = const [],
     this.controlli = const [],
@@ -234,6 +249,8 @@ class Scontrino {
       giorniReso: j['giorni_reso'] as int?,
       resoEntro: _data(j['reso_entro']),
       resoChiuso: j['reso_chiuso'] as bool? ?? false,
+      termine: j['termine'] is Map<String, dynamic> ? Termine.daJson(j['termine'] as Map<String, dynamic>) : null,
+      legge: _data(j['legge']),
       articoli: elenco('articoli', (a) => Articolo.daJson(a, parti)),
       foto: elenco('foto', FotoScontrino.daJson),
       controlli: elenco('controlli', Controllo.daJson),
@@ -267,11 +284,19 @@ class Scontrino {
   final Ambito? ambito;
   final bool detrazione;
   final String nota;
+
+  /// Quanti giorni ci sono per il reso. 0: non si può rendere. Null: non lo sa ancora nessuno.
   final int? giorniReso;
 
   /// L'ultimo giorno per il reso, e vero se si è detto «Lascia stare».
   final DateTime? resoEntro;
   final bool resoChiuso;
+
+  /// Se il negozio è tra quelli di cui si conoscono le regole, le sue.
+  final Termine? termine;
+
+  /// Fino a quando il negozio risponde dei difetti: due anni, per legge.
+  final DateTime? legge;
 
   final List<Articolo> articoli;
   final List<FotoScontrino> foto;
@@ -335,6 +360,8 @@ class Scontrino {
     giorniReso: giorniReso == null ? this.giorniReso : giorniReso(),
     resoEntro: resoEntro,
     resoChiuso: resoChiuso,
+    termine: termine,
+    legge: legge,
     articoli: articoli ?? this.articoli,
     foto: foto,
     controlli: controlli,

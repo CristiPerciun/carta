@@ -205,6 +205,19 @@ void main() {
       expect((await prepara(file(giusto, 'g.pdf', 'application/pdf'))).byte, hasLength(pesoMassimo));
       final troppo = Uint8List(pesoMassimo + 1)..setAll(0, ascii.encode('%PDF-1.7'));
       await expectLater(prepara(file(troppo, 't.pdf', 'application/pdf')), rifiutato('pesa 11 MB'));
+      // Il libretto di una garanzia può pesare di più
+      final libretto = Uint8List(pesoMassimo + 1)
+        ..setAll(0, ascii.encode('%PDF-1.7'))
+        ..setAll(pesoMassimo - 5, ascii.encode('%%EOF\n'));
+      expect(
+        (await prepara(file(libretto, 'l.pdf', 'application/pdf'), massimo: pesoLibretto)).byte,
+        hasLength(pesoMassimo + 1),
+      );
+      final enorme = Uint8List(pesoLibretto + 1)..setAll(0, ascii.encode('%PDF-1.7'));
+      await expectLater(
+        prepara(file(enorme, 'e.pdf', 'application/pdf'), massimo: pesoLibretto),
+        rifiutato('al massimo 25'),
+      );
       await expectLater(prepara(file(pdf.take(4000).toList(), 'm.pdf', 'application/pdf')), rifiutato('incompleto'));
     });
 

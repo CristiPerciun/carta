@@ -326,7 +326,7 @@ void main() {
     });
 
     testWidgets('gli altri giorni si scrivono, e si può dire che non si rende', (tester) async {
-      await apre(tester, tecnomat());
+      final f = await apre(tester, tecnomat());
       await tocca(tester, find.text('30 giorni'));
       await tester.enterText(find.byType(TextField), '100');
       await assesta(tester);
@@ -335,6 +335,40 @@ void main() {
       await tocca(tester, find.text('100 giorni'));
       await tocca(tester, find.text('Non si rende'));
       expect(find.text('Non si può rendere'), findsOneWidget);
+      // 0 e non null: è una scelta, e la prossima volta si propone questa
+      await tocca(tester, pulsante('Conferma lo stesso'));
+      expect(f.server.corpi.last['giorni_reso'], 0);
+    });
+
+    testWidgets('E8: se il negozio si conosce, i giorni sono già i suoi', (tester) async {
+      const regole = {
+        'negozio': 'IKEA',
+        'giorni': 365,
+        'frase': 'IKEA dà 365 giorni, con lo scontrino.',
+        'fonte': 'https://www.esempio.it',
+        'letto': '2026-12-28',
+      };
+      await apre(tester, tecnomat('tecnomat', {'nome': 'IKEA', 'giorni_reso': 365, 'termine': regole}));
+      expect(find.text('Reso fino al 16 gennaio 2028'), findsOneWidget);
+      expect(find.text('Sono i giorni che dà IKEA'), findsOneWidget);
+      await foto(tester, 'controlla/18 i giorni del negozio');
+      await tocca(tester, find.text('365 giorni'));
+      expect(
+        find.text('IKEA dà 365 giorni, con lo scontrino. Se sul tuo scontrino è scritto altro, vale quello.'),
+        findsOneWidget,
+      );
+      await tocca(tester, find.text('60 giorni'));
+      expect(find.text('Reso fino al 17 marzo'), findsOneWidget);
+      expect(find.text('Sono i giorni che dà IKEA'), findsNothing, reason: 'li ha scelti chi lo controlla');
+      await tocca(tester, find.text('60 giorni'));
+      expect(find.text('365 giorni'), findsOneWidget, reason: 'quelli del negozio si possono sempre riprendere');
+    });
+
+    testWidgets('E8: se non li sa nessuno li mette il servizio, che guarda il nome confermato', (tester) async {
+      final f = await apre(tester, tecnomat('tecnomat', {'giorni_reso': null, 'reso_entro': null}));
+      expect(find.text('Se conosco il negozio, i giorni li metto io'), findsOneWidget);
+      await tocca(tester, pulsante('Conferma lo stesso'));
+      expect(f.server.corpi.last, containsPair('giorni_reso', null));
     });
   });
 

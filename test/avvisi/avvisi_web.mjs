@@ -48,7 +48,7 @@ function finestra(url, id = url) {
 }
 
 /// L'ultimo script di index.html, quello delle versioni, dentro una pagina finta aperta alla versione «uno».
-function aperta({ occupata = false } = {}) {
+function aperta({ occupata = false, ricorda = new Map() } = {}) {
   const script = [...pagina.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes('Le versioni nuove'));
   const messaggi = [], stato = { ricariche: 0, hash: '#/nuova' };
   const finto = () => ({ addEventListener() {} });
@@ -59,6 +59,8 @@ function aperta({ occupata = false } = {}) {
       controller: { postMessage() {} }, register: async () => ({ update: async () => {} }),
       addEventListener: (tipo, f) => { if (tipo === 'message') messaggi.push(f); },
     } },
+    // Quello che resta finché la scheda è aperta, anche ricaricando
+    sessionStorage: ricorda && { getItem: (k) => ricorda.get(k) ?? null, setItem: (k, v) => ricorda.set(k, v) },
     location: { reload: () => { stato.ricariche++; }, get hash() { return stato.hash; }, set hash(v) { stato.hash = '#' + v; } },
   });
   return { stato, riceve: (data) => messaggi.forEach((f) => f({ data })) };
@@ -142,6 +144,18 @@ const prove = {
     const occupata = aperta({ occupata: true });
     occupata.riceve('due');
     assert.equal(occupata.stato.ricariche, 0);
+  },
+  async 'S8 · per ogni versione si ricarica una volta sola: se torna quella di prima non si gira a vuoto'() {
+    const ricorda = new Map();
+    const ricariche = ['due', 'due', 'tre'].map((versione) => {
+      const p = aperta({ ricorda });
+      p.riceve(versione);
+      return p.stato.ricariche;
+    });
+    assert.deepEqual(ricariche, [1, 0, 1]);
+    const senzaMemoria = aperta({ ricorda: null });
+    senzaMemoria.riceve('due');
+    assert.equal(senzaMemoria.stato.ricariche, 0, 'dove non si può ricordare si aspetta la prossima apertura');
   },
 };
 

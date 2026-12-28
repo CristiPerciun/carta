@@ -14,6 +14,11 @@ import 'comune/giorno.dart';
 import 'comune/icone.dart';
 import 'comune/parti.dart';
 import 'comune/tema.dart';
+import 'garanzie/bozza_garanzia.dart';
+import 'garanzie/documento_page.dart';
+import 'garanzie/garanzia_page.dart';
+import 'garanzie/garanzie_page.dart';
+import 'garanzie/scrivi_page.dart';
 import 'mese/mese_page.dart';
 import 'progetti/progetti_page.dart';
 import 'progetti/progetto_page.dart';
@@ -107,7 +112,7 @@ class _AppState extends ConsumerState<App> {
 // ---------------------------------------------------------------------- gli indirizzi
 
 /// 2027-01
-const _mese = r':mese(\d{4}-(?:0[1-9]|1[0-2]))';
+const _formaMese = r'\d{4}-(?:0[1-9]|1[0-2])', _mese = ':mese($_formaMese)';
 
 /// 2027
 const _anno = r':anno(20\d{2})';
@@ -171,6 +176,7 @@ final _pagine = [
               ),
             ],
           ),
+          GoRoute(path: '/garanzie', pageBuilder: (context, state) => _ferma(state, const GaranziePage())),
         ],
       ),
       _ramo('/ricorrenti', const RicorrentiPage()),
@@ -200,6 +206,37 @@ final _pagine = [
     path: '/ricorrenti/$_id',
     pageBuilder: (context, state) => _sale(context, state, VocePage(id: state.pathParameters['id'])),
     onExit: (context, state) => lasciaVoce(context),
+  ),
+  // Una garanzia si apre da tante parti: l'elenco, una spesa, la ricerca, un avviso. Sta sopra, e chiudendola si torna lì
+  GoRoute(
+    path: '/garanzie/nuova',
+    pageBuilder: (context, state) {
+      final q = state.uri.queryParameters, mese = q['mese'];
+      return _sale(
+        context,
+        state,
+        ScriviGaranziaPage(
+          scontrino: q['scontrino'],
+          spesa: q['spesa'],
+          mese: mese == null || !RegExp('^$_formaMese\$').hasMatch(mese) ? null : AnnoMese.da(mese),
+        ),
+      );
+    },
+    onExit: (context, state) => lasciaGaranzia(context),
+  ),
+  GoRoute(
+    path: '/garanzie/$_id',
+    pageBuilder: (context, state) => _sale(context, state, GaranziaPage(id: state.pathParameters['id']!)),
+  ),
+  GoRoute(
+    path: '/garanzie/$_id/modifica',
+    pageBuilder: (context, state) => _sale(context, state, ScriviGaranziaPage(id: state.pathParameters['id'])),
+    onExit: (context, state) => lasciaGaranzia(context),
+  ),
+  GoRoute(
+    path: '/garanzie/$_id/file/:file([A-Za-z0-9_-]{1,64})',
+    pageBuilder: (context, state) =>
+        _sale(context, state, DocumentoPage(garanzia: state.pathParameters['id']!, id: state.pathParameters['file']!)),
   ),
   GoRoute(
     path: '/scatta',

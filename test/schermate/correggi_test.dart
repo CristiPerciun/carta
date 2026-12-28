@@ -77,7 +77,7 @@ void main() {
     expect(letture, 1);
   });
 
-  testWidgets('si corregge e si torna dov\'eri', (tester) async {
+  testWidgets('S7: si corregge e si torna dov\'eri', (tester) async {
     schermo(tester, const Size(390, 844));
     final coda = FintaCoda();
     final app = await apri(tester, indirizzo: '/spese/2027-01', coda: coda);

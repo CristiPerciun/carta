@@ -42,7 +42,7 @@ void main() {
       await foto(tester, 'nuova/01 vuota $misura');
     });
 
-    inOgniMisura('la frase dei disegni', (tester, misura) async {
+    inOgniMisura('S1: la frase dei disegni', (tester, misura) async {
       await apri(tester, indirizzo: '/nuova');
       await scrivi(tester, 'vernice 38 euro progetto bagno');
       expect(find.text('Conad 42,50 ieri').hitTestable(), findsNothing);
@@ -114,7 +114,7 @@ void main() {
       await foto(tester, 'nuova/12 salvata $misura');
     });
 
-    testWidgets('«bar 3,20» si salva e si torna al mese', (tester) async {
+    testWidgets('S4: «bar 3,20» si salva e si torna al mese', (tester) async {
       schermo(tester, const Size(390, 844));
       final coda = FintaCoda();
       final app = await apri(tester, coda: coda);
@@ -151,7 +151,7 @@ void main() {
       expect(find.byType(ElencoPage), findsOneWidget);
     });
 
-    testWidgets('dice che cosa manca', (tester) async {
+    testWidgets('S2: dice che cosa manca', (tester) async {
       schermo(tester, const Size(390, 844));
       await apri(tester, indirizzo: '/nuova');
       expect(find.text('Oppure tocca le righe e riempile a mano'), findsOneWidget);
@@ -162,7 +162,7 @@ void main() {
       expect(find.text('Manca il negozio o che cosa hai comprato'), findsOneWidget);
     });
 
-    testWidgets('una correzione resta anche continuando a scrivere', (tester) async {
+    testWidgets('S3: una correzione resta anche continuando a scrivere', (tester) async {
       schermo(tester, const Size(390, 844));
       final coda = FintaCoda();
       await apri(tester, indirizzo: '/nuova', coda: coda);
@@ -256,7 +256,7 @@ void main() {
       );
     });
 
-    testWidgets('se non si salva resta tutto lì, e riprovando non diventa doppia', (tester) async {
+    testWidgets('S5: se non si salva resta tutto lì, e riprovando non diventa doppia', (tester) async {
       schermo(tester, const Size(390, 844));
       final coda = FintaCoda()..guasto = pieno;
       final app = await apri(tester, indirizzo: '/nuova', coda: coda);
@@ -348,7 +348,7 @@ void main() {
       expect(find.byType(NuovaPage), findsNothing);
     });
 
-    testWidgets('con qualcosa di scritto si chiede', (tester) async {
+    testWidgets('S6: con qualcosa di scritto si chiede', (tester) async {
       schermo(tester, const Size(390, 844));
       final app = await apri(tester);
       await tocca(tester, find.text('Scrivi'));

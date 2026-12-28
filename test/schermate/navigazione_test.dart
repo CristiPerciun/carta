@@ -15,7 +15,8 @@ void main() {
   ].indexed) {
     inOgniMisura('ci sta tutto, $titolo', (tester, misura) async {
       await apri(tester, indirizzo: indirizzo);
-      expect(find.text(titolo), findsOneWidget);
+      // «Progetti» è anche il nome di una linguetta
+      expect(find.text(titolo), findsNWidgets(titolo == 'Progetti' ? 2 : 1));
       await foto(tester, 'barra/0${i + 1} $titolo $misura');
     });
   }

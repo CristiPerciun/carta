@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'file_altrove.dart' if (dart.library.js_interop) 'file_web.dart' as qui;
 
-/// Quanto può pesare al massimo un file: di più il server non lo prende (carta-sv/API.md).
-const pesoMassimo = 10 * 1024 * 1024;
+/// Quanto può pesare al massimo un file, e quanto il libretto di una garanzia, pieno di figure: di più il server non lo
+/// prende (carta-sv/API.md).
+const pesoMassimo = 10 * 1024 * 1024, pesoLibretto = 25 * 1024 * 1024;
 
 /// Una foto o un PDF scelto sul telefono. Le foto sono già JPEG, rimpicciolite e senza posizione.
 class FileScelto {
@@ -30,6 +31,7 @@ class ErroreFile implements Exception {
   String toString() => messaggio;
 }
 
-/// Apre la fotocamera, oppure la scelta di foto e PDF. Null se si annulla; [ErroreFile] se quello scelto non va.
-/// Va chiamata subito, dentro il tocco: se no iPhone non apre niente. Nei test si sostituisce.
-final prendiFileProvider = Provider<Future<FileScelto?> Function({bool fotocamera})>((ref) => qui.prendiFile);
+/// Apre la fotocamera, oppure la scelta di foto e PDF. Null se si annulla; [ErroreFile] se quello scelto non va, o pesa più
+/// di [massimo]. Va chiamata subito, dentro il tocco: se no iPhone non apre niente. Nei test si sostituisce.
+typedef PrendiFile = Future<FileScelto?> Function({bool fotocamera, int massimo});
+final prendiFileProvider = Provider<PrendiFile>((ref) => qui.prendiFile);

@@ -143,7 +143,7 @@ void main() {
     expect(
       tester.getSemantics(find.text('Avvisi')),
       matchesSemantics(
-        label: 'Avvisi\nScontrini letti, importi da scrivere, resi e disdette che stanno per scadere.',
+        label: 'Avvisi\nScontrini letti, importi da scrivere, e quello che sta per scadere: resi, disdette e garanzie.',
         isButton: true,
         hasEnabledState: true,
         isEnabled: true,

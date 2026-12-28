@@ -242,14 +242,18 @@ class _Campo extends StatelessWidget {
 
 // ---------------------------------------------------------------------- i giorni per il reso
 
-/// Quanti giorni, in un record; null dentro il record se non si può rendere. Null se si è chiuso il foglio.
-Future<(int?,)?> chiediGiorniReso(BuildContext context, int? attuali) =>
-    apriFoglio<(int?,)>(context, titolo: 'Giorni per il reso', contenuto: (context) => _FoglioGiorniReso(attuali));
+/// Quanti giorni; 0 se non si può rendere. Null se si è chiuso il foglio. [termine]: quello che il negozio dichiara, se si sa.
+Future<int?> chiediGiorniReso(BuildContext context, int? attuali, {Termine? termine}) => apriFoglio<int>(
+  context,
+  titolo: 'Giorni per il reso',
+  contenuto: (context) => _FoglioGiorniReso(attuali, termine: termine),
+);
 
 class _FoglioGiorniReso extends StatefulWidget {
-  const _FoglioGiorniReso(this.attuali);
+  const _FoglioGiorniReso(this.attuali, {required this.termine});
 
   final int? attuali;
+  final Termine? termine;
 
   @override
   State<_FoglioGiorniReso> createState() => _FoglioGiorniResoState();
@@ -269,7 +273,7 @@ class _FoglioGiorniResoState extends State<_FoglioGiorniReso> {
 
   void _fatto() {
     final n = int.tryParse(_testo.text);
-    if (n != null && n > 0 && n <= 3650) return Navigator.pop(context, (n,));
+    if (n != null && n > 0 && n <= 3650) return Navigator.pop(context, n);
     setState(() => _sbagliato = true);
   }
 
@@ -278,7 +282,9 @@ class _FoglioGiorniResoState extends State<_FoglioGiorniReso> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
-        'Di solito è scritto in fondo allo scontrino. La prossima volta, nello stesso negozio, te li propongo uguali.',
+        widget.termine == null
+            ? 'Di solito è scritto in fondo allo scontrino. La prossima volta, nello stesso negozio, te li propongo uguali.'
+            : '${widget.termine!.frase} Se sul tuo scontrino è scritto altro, vale quello.',
         style: Stile.testo(14, colore: Sistem.medio),
       ),
       const SizedBox(height: 16),
@@ -286,13 +292,13 @@ class _FoglioGiorniResoState extends State<_FoglioGiorniReso> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final n in {..._soliti, if ((widget.attuali ?? 0) > 0) widget.attuali!}.toList()..sort())
-            _Giorni('$n giorni', scelti: n == widget.attuali, onTap: () => Navigator.pop(context, (n,))),
-          _Giorni(
-            'Non si rende',
-            scelti: (widget.attuali ?? 0) == 0,
-            onTap: () => Navigator.pop(context, const (null,)),
-          ),
+          for (final n in {
+            ..._soliti,
+            if ((widget.attuali ?? 0) > 0) widget.attuali!,
+            ?widget.termine?.giorni,
+          }.toList()..sort())
+            _Giorni('$n giorni', scelti: n == widget.attuali, onTap: () => Navigator.pop(context, n)),
+          _Giorni('Non si rende', scelti: widget.attuali == 0, onTap: () => Navigator.pop(context, 0)),
         ],
       ),
       const SizedBox(height: 16),

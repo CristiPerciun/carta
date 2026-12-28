@@ -184,7 +184,9 @@ void main() {
     final arriva = Completer<FileScelto?>(), f = Fuori();
     final c = await apri(
       tester,
-      inoltre: [prendiFileProvider.overrideWithValue(({bool fotocamera = false}) => arriva.future)],
+      inoltre: [
+        prendiFileProvider.overrideWithValue(({bool fotocamera = false, int massimo = pesoMassimo}) => arriva.future),
+      ],
     );
     await tocca(tester, find.text('Scatta'));
     expect(find.text('Preparo la foto…'), findsWidgets);

@@ -7,7 +7,7 @@ import '../comune/tema.dart';
 import '../spese/fogli.dart';
 import 'ricorrente.dart';
 
-/// Un giorno da [dal] in poi, anche lontano. Null se si è chiuso il foglio. Con [senza] c'è anche il tasto per non
+/// Un giorno da [dal] in poi, anche lontano, o al massimo [al]. Null se si è chiuso il foglio. Con [senza] c'è anche il tasto per non
 /// metterla: per questo la risposta è in un record.
 Future<(DateTime?,)?> chiediData(
   BuildContext context, {
@@ -15,6 +15,7 @@ Future<(DateTime?,)?> chiediData(
   required DateTime attuale,
   required DateTime oggi,
   DateTime? dal,
+  DateTime? al,
   String? senza,
 }) {
   var scelta = attuale;
@@ -30,7 +31,7 @@ Future<(DateTime?,)?> chiediData(
         CalendarDatePicker(
           initialDate: attuale,
           firstDate: dal ?? DateTime(2000),
-          lastDate: DateTime(2099, 12, 31),
+          lastDate: al ?? DateTime(2099, 12, 31),
           currentDate: oggi,
           onDateChanged: (giorno) => scelta = giorno,
         ),

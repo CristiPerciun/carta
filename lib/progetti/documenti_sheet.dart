@@ -5,8 +5,8 @@ import '../comune/file.dart';
 import '../comune/giorno.dart';
 import '../comune/icone.dart';
 import '../comune/parti.dart';
-import '../comune/rete.dart';
 import '../comune/tema.dart';
+import '../spese/manda_documento.dart';
 import '../spese/spesa.dart';
 import 'dettaglio.dart';
 import 'pezzi.dart';
@@ -30,41 +30,11 @@ class _Documenti extends ConsumerStatefulWidget {
   ConsumerState<_Documenti> createState() => _DocumentiState();
 }
 
-class _DocumentiState extends ConsumerState<_Documenti> {
-  /// Quello che si sta mandando, o che non è partito: riprovando non va scelto di nuovo. L'id resta lo stesso, così non
-  /// entra due volte.
-  ({FileScelto file, String genere, String id})? _daMandare;
-  bool _lavoro = false;
-
-  /// Che cosa non è andato.
-  String? _errore;
-
-  Future<void> _scegli(String genere) async {
-    // Subito, dentro il tocco: se no iPhone non apre niente
-    final scelta = ref.read(prendiFileProvider)();
-    setState(() {
-      _daMandare = null;
-      _errore = null;
-    });
-    try {
-      final file = await scelta;
-      if (file == null || !mounted) return;
-      _daMandare = (file: file, genere: genere, id: nuovoId());
-    } on ErroreFile catch (e) {
-      if (mounted) setState(() => _errore = e.messaggio);
-      return;
-    }
-    await _manda();
-  }
-
-  Future<void> _manda() async {
-    final d = _daMandare!, spesa = widget.iniziale.spesa, progetto = widget.progetto;
-    final errore = await _fai(
-      (progetti) => progetti.aggiungi(d.file, id: d.id, genere: d.genere, spesa: spesa, progetto: progetto),
-    );
-    // Rifiutato: rimandarlo uguale non serve, va scelto un altro file
-    if (mounted && (errore == null || !errore.passa)) setState(() => _daMandare = null);
-  }
+class _DocumentiState extends ConsumerState<_Documenti> with MandaDocumento {
+  @override
+  Future<void> manda(FileScelto file, {required String id, required String genere}) => ref
+      .read(progettiProvider)
+      .aggiungi(file, id: id, genere: genere, spesa: widget.iniziale.spesa, progetto: widget.progetto);
 
   Future<void> _togli(Documento d) async {
     final si = await chiedi(
@@ -74,28 +44,7 @@ class _DocumentiState extends ConsumerState<_Documenti> {
       si: 'Toglilo',
       no: 'Lascialo',
     );
-    if (si && mounted) await _fai((progetti) => progetti.togli(d, progetto: widget.progetto));
-  }
-
-  /// L'errore, se non è andata: la frase si legge sotto le righe.
-  Future<ErroreRete?> _fai(Future<void> Function(Progetti progetti) che) async {
-    setState(() {
-      _lavoro = true;
-      _errore = null;
-    });
-    ErroreRete? errore;
-    try {
-      await che(ref.read(progettiProvider));
-    } on ErroreRete catch (e) {
-      errore = e;
-    }
-    if (mounted) {
-      setState(() {
-        _lavoro = false;
-        _errore = errore?.messaggio;
-      });
-    }
-    return errore;
+    if (si && mounted) await fai(() => ref.read(progettiProvider).togli(d, progetto: widget.progetto));
   }
 
   @override
@@ -126,12 +75,12 @@ class _DocumentiState extends ConsumerState<_Documenti> {
             ],
           ],
         ),
-        if (_errore != null)
+        if (errore != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Semantics(
               liveRegion: true,
-              child: Text(_errore!, style: Stile.testo(14, colore: Sistem.forte)),
+              child: Text(errore!, style: Stile.testo(14, colore: Sistem.forte)),
             ),
           ),
       ],
@@ -145,21 +94,21 @@ class _DocumentiState extends ConsumerState<_Documenti> {
     // La foto di uno scontrino sta con lo scontrino: si toglie da lì
     dopo: p.genere == 'foto'
         ? null
-        : PulsanteIcona(Icone.cestino, etichetta: 'Togli ${p.nome}', onTap: _lavoro ? null : () => _togli(p)),
+        : PulsanteIcona(Icone.cestino, etichetta: 'Togli ${p.nome}', onTap: lavoro ? null : () => _togli(p)),
   );
 
   Widget _daAggiungere(String genere, Pagamento pagamento) {
-    final daMandare = _daMandare?.genere == genere ? _daMandare : null, altro = genere == 'altro';
+    final daMandare = this.daMandare?.genere == genere ? this.daMandare : null, altro = genere == 'altro';
     return _Riga(
       icona: altro ? Icone.piu : Icone.manca,
       sopra: maiuscola(nomeDocumento(genere, pagamento)),
       sotto: daMandare != null
-          ? '${_lavoro ? 'Mando' : 'Non ancora mandato:'} ${daMandare.file.nome}'
+          ? '${lavoro ? 'Mando' : 'Non ancora mandato:'} ${daMandare.file.nome}'
           : altro
           ? "Un'altra pagina, una dichiarazione"
           : 'Manca',
-      dopo: daMandare != null && _lavoro ? null : Sottolineata(daMandare == null ? 'Aggiungi' : 'Riprova'),
-      onTap: _lavoro ? null : (daMandare == null ? () => _scegli(genere) : _manda),
+      dopo: daMandare != null && lavoro ? null : Sottolineata(daMandare == null ? 'Aggiungi' : 'Riprova'),
+      onTap: lavoro ? null : (daMandare == null ? () => scegliDocumento(genere) : mandaScelto),
     );
   }
 }

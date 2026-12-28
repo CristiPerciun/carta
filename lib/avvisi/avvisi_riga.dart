@@ -118,7 +118,7 @@ String _spiegazione(StatoAvvisi stato) {
       "Su iPhone arrivano solo all'app aggiunta alla schermata Home: in Safari tocca Condividi, poi «Aggiungi alla "
           "schermata Home», e apri Carta da lì.",
     StatoAvvisi.impossibili => 'Questo browser non li sa mostrare.',
-    _ => 'Scontrini letti, importi da scrivere, resi e disdette che stanno per scadere.',
+    _ => 'Scontrini letti, importi da scrivere, e quello che sta per scadere: resi, disdette e garanzie.',
   };
 }
 

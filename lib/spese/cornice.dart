@@ -134,7 +134,7 @@ String nomeEImporto(Spesa s) => '${s.descrizione}, ${euro(s.importo, simbolo: tr
 // ---------------------------------------------------------------------- uscire
 
 /// Da dove si era venuti; al mese se la pagina è stata aperta da sola.
-void esci(BuildContext context) => context.canPop() ? context.pop() : context.go('/');
+void esci(BuildContext context, [String altrimenti = '/']) => context.canPop() ? context.pop() : context.go(altrimenti);
 
 /// Chiamata prima di lasciare la pagina, comunque succeda: la crocetta, Esc, «indietro» del browser o del telefono.
 /// Vero se si può andare: quello che è scritto non si perde mai senza chiederlo.

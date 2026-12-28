@@ -11,7 +11,7 @@ import 'file.dart';
 void Function()? _lasciaPerdere;
 
 /// Fino a [web.HTMLElement.click] deve succedere tutto subito: iPhone apre la fotocamera solo dentro un tocco.
-Future<FileScelto?> prendiFile({bool fotocamera = false}) {
+Future<FileScelto?> prendiFile({bool fotocamera = false, int massimo = pesoMassimo}) {
   _lasciaPerdere?.call();
   final scelto = Completer<web.File?>();
   final campo = web.HTMLInputElement()
@@ -32,12 +32,12 @@ Future<FileScelto?> prendiFile({bool fotocamera = false}) {
   // Nella pagina e non per aria: senza un posto Safari può buttarlo via mentre la fotocamera è aperta
   web.document.body!.append(campo);
   campo.click();
-  return scelto.future.then((file) => file == null ? null : prepara(file));
+  return scelto.future.then((file) => file == null ? null : prepara(file, massimo: massimo));
 }
 
 /// Un PDF resta com'è, una foto diventa un JPEG dritto, piccolo e senza posizione. Che cosa sia lo dice il contenuto, con
 /// le stesse regole del server (carta-sv/documenti.py): così un no si sente subito, e non quando la foto è già in viaggio.
-Future<FileScelto> prepara(web.File file) async {
+Future<FileScelto> prepara(web.File file, {int massimo = pesoMassimo}) async {
   if (file.size == 0) throw const ErroreFile('Questo file è vuoto.');
   final String inizio, fine;
   try {
@@ -47,8 +47,10 @@ Future<FileScelto> prepara(web.File file) async {
     throw const ErroreFile('Non riesco a leggere questo file. Forse non è ancora stato scaricato sul telefono.');
   }
   if (inizio.contains('%PDF-')) {
-    if (file.size > pesoMassimo) {
-      throw ErroreFile('Questo PDF pesa ${(file.size / (1 << 20)).ceil()} MB, e se ne possono mandare al massimo 10.');
+    if (file.size > massimo) {
+      throw ErroreFile(
+        'Questo PDF pesa ${(file.size / (1 << 20)).ceil()} MB, e se ne possono mandare al massimo ${massimo >> 20}.',
+      );
     }
     if (!fine.contains('%%EOF')) {
       throw const ErroreFile('Questo PDF è rovinato o incompleto: scaricalo di nuovo, o fotografalo.');

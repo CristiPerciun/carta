@@ -11,7 +11,13 @@ import '../comune/oggi.dart';
 import '../comune/parole.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
+import '../garanzie/frasi.dart';
+import '../garanzie/garanzia.dart';
+import '../garanzie/garanzie.dart';
+import '../garanzie/resa.dart';
 import '../mese/mese.dart';
+import '../ricorrenti/frasi.dart' show alDi;
+import '../scontrini/parti_scontrino.dart' show RigaIcona;
 import 'bozza.dart';
 import 'coda.dart';
 import 'cornice.dart';
@@ -159,7 +165,11 @@ class _CorreggiPageState extends ConsumerState<CorreggiPage> {
       titolo: 'Segna un rimborso',
       contenuto: (context) => _FoglioRimborso(s, resta: resta),
     );
-    if (fatto != null) avvisa(messaggero, 'Rimborso segnato: ${s.descrizione}, ${euro(fatto, simbolo: true)}');
+    if (fatto == null) return;
+    avvisa(messaggero, 'Rimborso segnato: ${s.descrizione}, ${euro(fatto, simbolo: true)}');
+    // Tornato indietro tutto: quello che si era comprato non c'è più
+    if (fatto < resta || !mounted) return;
+    await chiediSeToglierle(context, ref, ref.read(garanzieDiProvider((scontrino: null, spesa: s.id))));
   }
 
   Future<void> _togliRimborso(Spesa r) async {
@@ -255,6 +265,8 @@ class _CorreggiPageState extends ConsumerState<CorreggiPage> {
               onRimborsa: _contati ? _rimborsa : null,
               onTogli: _togliRimborso,
             ),
+            // Una che il server non ha ancora non si può legare a una garanzia
+            if (operazione == null) _Garanzie(s, mese: widget.mese),
           ],
         ],
       ),
@@ -348,6 +360,46 @@ class _Rimborsi extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// Le garanzie nate da questa spesa, e «Tieni la garanzia» finché non ce n'è una. Di quello che si consuma non si parla.
+class _Garanzie extends ConsumerWidget {
+  const _Garanzie(this.spesa, {required this.mese});
+
+  final Spesa spesa;
+  final AnnoMese mese;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tenute = ref.watch(garanzieDiProvider((scontrino: null, spesa: spesa.id))), oggi = ref.watch(oggiProvider);
+    if (tenute.isEmpty && siConsuma.contains(spesa.categoria)) return const SizedBox.shrink();
+    const freccia = Icona(Icone.avanti, lato: 18);
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Scheda(
+        righe: [
+          for (final g in tenute)
+            RigaIcona(
+              Icone.scudo,
+              g.nome,
+              sotto: g.finita(oggi) ? fraseFinita(g, oggi) : 'In garanzia fino ${alDi(g.finoAl, oggi)}',
+              dopo: freccia,
+              onTap: () => context.push('/garanzie/${g.id}'),
+            ),
+          if (tenute.isEmpty)
+            RigaIcona(
+              Icone.scudo,
+              'Tieni la garanzia',
+              sotto: 'Due anni per i difetti, dalla consegna',
+              dopo: freccia,
+              onTap: () => context.push(
+                Uri(path: '/garanzie/nuova', queryParameters: {'spesa': spesa.id, 'mese': '$mese'}).toString(),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Quanto è tornato indietro e quando. Torna l'importo, in centesimi, quando il rimborso è al sicuro sul telefono.

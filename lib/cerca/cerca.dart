@@ -61,7 +61,14 @@ class Trovato {
 /// A che punto è la ricerca.
 @immutable
 class Ricerca {
-  const Ricerca({this.testo = '', this.trovati, this.altri = 0, this.risposta = '', this.errore});
+  const Ricerca({
+    this.testo = '',
+    this.trovati,
+    this.altri = 0,
+    this.garanzie = const [],
+    this.risposta = '',
+    this.errore,
+  });
 
   /// Quello che si cerca adesso; vuoto se non c'è scritto niente che si possa cercare.
   final String testo;
@@ -71,6 +78,9 @@ class Ricerca {
 
   /// Quanti ne restano fuori: il server ne dà al massimo sessanta.
   final int altri;
+
+  /// Gli id delle garanzie trovate.
+  final List<String> garanzie;
 
   /// La domanda a cui rispondono [trovati].
   final String risposta;
@@ -113,7 +123,13 @@ class RicercaNotifier extends Notifier<Ricerca> {
       state = const Ricerca();
       return;
     }
-    state = Ricerca(testo: testo, trovati: state.trovati, altri: state.altri, risposta: state.risposta);
+    state = Ricerca(
+      testo: testo,
+      trovati: state.trovati,
+      altri: state.altri,
+      garanzie: state.garanzie,
+      risposta: state.risposta,
+    );
     _attesa = Timer(_pausa, _cerca);
   }
 
@@ -137,6 +153,7 @@ class RicercaNotifier extends Notifier<Ricerca> {
           testo: testo,
           trovati: [for (final t in j['risultati'] as List<dynamic>) Trovato.daJson(t as Map<String, dynamic>)],
           altri: j['altri'] as int? ?? 0,
+          garanzie: [for (final id in j['garanzie'] as List<dynamic>? ?? const []) id as String],
           risposta: testo,
         ),
       );

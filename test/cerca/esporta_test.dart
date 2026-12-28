@@ -21,7 +21,10 @@ void main() {
     await apriIlProfilo(tester);
     await foto(tester, 'esporta/01 profilo $misura');
     await tocca(tester, find.text('Esporta tutto'));
-    expect(find.text('Spese, progetti, ricorrenti e articoli in tabelle, più tutti i documenti.'), findsOneWidget);
+    expect(
+      find.text('Spese, progetti, ricorrenti, articoli e garanzie in tabelle, più tutti i documenti.'),
+      findsOneWidget,
+    );
     await tester.ensureVisible(find.text('Pronta: salva o condividi'));
     await assesta(tester);
     await foto(tester, 'esporta/02 pronta $misura');

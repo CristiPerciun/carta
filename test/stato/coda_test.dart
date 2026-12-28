@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'banco.dart';
 
 void main() {
-  prova('una spesa salvata parte subito ed entra nel mese una volta sola', (async, server) {
+  prova('C1: una spesa salvata parte subito ed entra nel mese una volta sola', (async, server) {
     final t = Telefono(server)..guarda();
     async.subito();
     expect(t.c.read(vistaMeseProvider(gennaio)).requireValue.totale, 0);
@@ -32,7 +32,7 @@ void main() {
     expect(t.inCoda.single.id, 'a');
   });
 
-  prova('senza rete resta sul telefono e parte da sola quando la rete torna', (async, server) {
+  prova('C2: senza rete resta sul telefono e parte da sola quando la rete torna', (async, server) {
     server.guasto = Guasto.spento;
     final t = Telefono(server)..guarda();
     async.subito();
@@ -312,7 +312,7 @@ void main() {
     });
   });
 
-  group('mentre sta partendo', () {
+  group('C5: mentre sta partendo', () {
     void parte(ServerFinto server) => server.viaggio = const Duration(seconds: 1);
 
     prova('una correzione parte dopo e non si perde', (async, server) {

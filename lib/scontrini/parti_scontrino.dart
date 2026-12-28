@@ -23,6 +23,7 @@ class Pagina extends StatelessWidget {
     this.fisso,
     this.piede,
     this.sottoIlTitolo = 8,
+    this.altrimenti = '/',
   });
 
   final String titolo;
@@ -34,12 +35,15 @@ class Pagina extends StatelessWidget {
   final Widget? piede;
   final double sottoIlTitolo;
 
+  /// Dove porta «Indietro» se la pagina è la prima che si è aperta, per esempio da un avviso.
+  final String altrimenti;
+
   @override
   Widget build(BuildContext context) {
     // Sopra la tastiera il posto è poco: la foto e la riga in cui si scrive contano più dei pulsanti
     final soloScrivere = fisso != null && MediaQuery.viewInsetsOf(context).bottom > 0;
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => esci(context)},
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => esci(context, altrimenti)},
       // Tiene il fuoco dentro la pagina: Esc vale anche quando non è scelto niente
       child: FocusScope(
         autofocus: true,
@@ -54,17 +58,17 @@ class Pagina extends StatelessWidget {
                       padding: EdgeInsets.fromLTRB(8, 12, 12, sottoIlTitolo),
                       child: Row(
                         children: [
-                          PulsanteIcona(Icone.indietro, etichetta: 'Indietro', lato: 22, onTap: () => esci(context)),
+                          PulsanteIcona(
+                            Icone.indietro,
+                            etichetta: 'Indietro',
+                            lato: 22,
+                            onTap: () => esci(context, altrimenti),
+                          ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Semantics(
                               header: true,
-                              child: Text(
-                                titolo,
-                                style: Stile.titolo(22),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              child: ParoleIntere(titolo, stile: Stile.titolo(22), righe: 2),
                             ),
                           ),
                           ...azioni,
@@ -270,7 +274,8 @@ class RigaIcona extends StatelessWidget {
   Widget build(BuildContext context) {
     final riga = Container(
       constraints: const BoxConstraints(minHeight: 50),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      // Un pulsante ha già il suo spazio intorno: così la sua icona sta in colonna con le frecce delle altre righe
+      padding: dopo is PulsanteIcona ? const EdgeInsets.only(left: 14) : const EdgeInsets.fromLTRB(14, 6, 14, 6),
       child: Row(
         children: [
           Icona(icona, lato: 18),

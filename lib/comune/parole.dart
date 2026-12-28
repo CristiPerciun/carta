@@ -52,12 +52,21 @@ String ilGiorno(DateTime d, DateTime oggi, {bool conMese = false}) {
   return '${_conApostrofo(d.day) ? "l'" : 'il '}${d.day}$mese';
 }
 
-/// «al 22 gennaio», «all'8 gennaio», «a domani»: fino a quando.
+/// «al 22 gennaio», «all'8 gennaio», «a domani», «al 16 gennaio 2028»: fino a quando. L'anno si dice se non è questo ed è
+/// lontano: qualche negozio dà un anno intero per il reso.
 String alGiorno(DateTime d, DateTime oggi) => switch (giorniTra(oggi, d)) {
   0 => 'a oggi',
   1 => 'a domani',
-  _ => "${_conApostrofo(d.day) ? "all'" : 'al '}${d.day} ${mesi[d.month - 1]}",
+  final n =>
+    "${_conApostrofo(d.day) ? "all'" : 'al '}${d.day} ${mesi[d.month - 1]}"
+        '${d.year != oggi.year && n.abs() > 180 ? ' ${d.year}' : ''}',
 };
+
+/// «al 22 gennaio», «all'8 gennaio», «a domani» in due pezzi: il giorno va in grande, quello che lo precede no.
+(String, String) staccaGiorno(String finoA) {
+  final m = RegExp(r"^(all'|al|a) ?(.+)$").firstMatch(finoA)!;
+  return (m[1]!, m[2]!);
+}
 
 /// «dicembre», «marzo 2025»: il mese di una cosa passata. L'anno si dice se non è l'ultima volta che c'è stato quel mese.
 String nomeMese(DateTime d, DateTime oggi) {

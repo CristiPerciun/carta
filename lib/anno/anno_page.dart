@@ -11,11 +11,11 @@ import '../comune/oggi.dart';
 import '../comune/parole.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
+import '../comune/viste.dart';
 import '../mese/riquadri.dart';
 import '../profilo/profilo_sheet.dart';
 import '../progetti/pezzi.dart';
 import 'anni.dart';
-import 'viste.dart';
 
 /// Quanto si è speso in un anno, e per che cosa. In alto si sceglie l'anno; ogni categoria mostra la sua storia.
 class AnnoPage extends ConsumerStatefulWidget {
@@ -63,7 +63,7 @@ class _AnnoPageState extends ConsumerState<AnnoPage> {
                   azioni: [PulsanteIcona(Icone.profilo, etichetta: 'Profilo', onTap: () => apriProfilo(context))],
                   spazio: 6,
                 ),
-                const Viste(anno: true),
+                const Viste(Viste.mese, qui: '/anno'),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: piena
@@ -109,8 +109,8 @@ class _AnnoPageState extends ConsumerState<AnnoPage> {
 /// «Fino al 27 dicembre», «Da ottobre», «Tutto l'anno»: quanta parte dell'anno c'è.
 String periodo(VistaAnni v, int i, DateTime oggi) {
   final da = i == 0 && v.cominciaA != null ? 'da ${mesi[v.cominciaA! - 1]}' : null;
-  // [alGiorno] di oggi direbbe «a oggi»: qui serve la data
-  final fino = v.inCorso(i) ? 'fino ${alGiorno(oggi, DateTime(2000))}' : null;
+  // [alGiorno] di oggi direbbe «a oggi»: qui serve la data, come la si direbbe una settimana prima
+  final fino = v.inCorso(i) ? 'fino ${alGiorno(oggi, piuGiorni(oggi, -7))}' : null;
   return maiuscola([?da, ?fino].join(', ').isEmpty ? "tutto l'anno" : [?da, ?fino].join(', '));
 }
 

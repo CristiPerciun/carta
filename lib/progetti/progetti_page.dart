@@ -7,6 +7,7 @@ import '../comune/icone.dart';
 import '../comune/oggi.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
+import '../comune/viste.dart';
 import 'pezzi.dart';
 import 'progetti.dart';
 import 'progetto.dart';
@@ -50,7 +51,7 @@ class _ProgettiPageState extends ConsumerState<ProgettiPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 2),
                   child: Row(
                     children: [
                       Expanded(
@@ -60,6 +61,7 @@ class _ProgettiPageState extends ConsumerState<ProgettiPage> {
                     ],
                   ),
                 ),
+                const Viste(Viste.progetti, qui: '/progetti'),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: v == null

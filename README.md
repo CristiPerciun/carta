@@ -1,6 +1,6 @@
 # Carta, l'app
 
-L'app di **Carta**: spese, progetti di casa e scontrini. È un'app web in Flutter: si apre da https://<dominio>/carta/, si aggiunge alla schermata Home dell'iPhone e si usa anche dal PC. La serve il Raspberry, ma dopo la prima apertura sta nel telefono: si apre subito, anche senza rete o a Raspberry spento.
+L'app di **Carta**: spese, progetti di casa, scontrini e garanzie. È un'app web in Flutter: si apre da https://<dominio>/carta/, si aggiunge alla schermata Home dell'iPhone e si usa anche dal PC. La serve il Raspberry, ma dopo la prima apertura sta nel telefono: si apre subito, anche senza rete o a Raspberry spento.
 
 Qui c'è tutta l'app, sorgenti e versione compilata. Il servizio che tiene i dati è `carta-sv`, nel repository privato `sv_home`. Per provarli insieme sul PC i due repository vanno tenuti uno accanto all'altro.
 
@@ -14,8 +14,8 @@ WorkSpace/
 
 ```
 carta/
-├─ lib/               una cartella per argomento: spese, mese, anno, scontrini, progetti, ricorrenti, cerca, avvisi, accesso, profilo;
-│                     comune/ è di tutti
+├─ lib/               una cartella per argomento: spese, mese, anno, scontrini, progetti, garanzie, ricorrenti, cerca, avvisi,
+│                     accesso, profilo; comune/ è di tutti
 ├─ test/
 ├─ assets/fonts/      i caratteri, dentro l'app: senza rete devono esserci
 ├─ compilata/        la versione pronta, quella che serve il Raspberry: la fa tool/costruisci.sh, a mano non si tocca
@@ -61,7 +61,11 @@ Il server deve servire la cartella così com'è, con `Cache-Control: no-cache`, 
 
 **Si registra, non si amministra.** Le spese scritte e le foto degli scontrini si salvano sempre sul telefono (IndexedDB) e partono da sole appena si può: le spese da `lib/spese/archivio.dart`, le foto da `lib/scontrini/coda_foto.dart`, un pezzo alla volta e riprendendo da quello che manca. Rimandare la stessa cosa non crea doppioni: gli id li fa il telefono.
 
-Mese, anni, progetti e ricorrenti mostrano gli ultimi dati visti, e lo dicono. Gli scontrini che si possono ancora rendere si riaprono anche in un negozio dove non c'è campo, con la scheda per la cassa. Tutto il resto vuole il server: se non risponde l'app lo dice, e quello che è scritto resta sulla pagina.
+Mese, anni, progetti, garanzie e ricorrenti mostrano gli ultimi dati visti, e lo dicono. Gli scontrini che si possono ancora rendere, e quelli in garanzia aperti negli ultimi 60 giorni, si riaprono anche in un negozio dove non c'è campo, con la scheda per la cassa. Tutto il resto vuole il server: se non risponde l'app lo dice, e quello che è scritto resta sulla pagina.
+
+## Reso e garanzia
+
+Sono due cose diverse, e l'app non le mescola (`lib/scontrini/scadenze.dart`). Il **reso** di quello che funziona lo permette il negozio, per i giorni che vuole lui: il servizio li conosce per i negozi più comuni e li mette da solo sullo scontrino. La **garanzia** vale solo per i difetti: per legge due anni dalla consegna, e ne risponde il negozio. La Spesa mostra in grande la scadenza che conta adesso, e finito il reso passa da sola alla garanzia. In `lib/garanzie/` ci sono le cose tenute, con lo scontrino e il libretto.
 
 ## L'accesso
 

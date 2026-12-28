@@ -9,12 +9,17 @@ import '../comune/oggi.dart';
 import '../comune/parole.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
-import '../mese/riquadri.dart';
+import '../garanzie/frasi.dart';
+import '../garanzie/garanzia.dart';
+import '../garanzie/garanzie.dart';
+import '../garanzie/resa.dart';
+import '../ricorrenti/frasi.dart' show alDi;
 import '../spese/avvio.dart';
 import '../spese/fogli.dart';
 import '../spese/spesa.dart';
 import 'conti.dart';
 import 'parti_scontrino.dart';
+import 'scadenze.dart';
 import 'scontrino.dart';
 import 'scontrino_aperto.dart';
 
@@ -105,6 +110,21 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
       _rimborso = nuovoId();
       _resi = importo;
     });
+    final dopo = ref.read(scontrinoProvider(_id)).value;
+    if (dopo != null) await chiediSeToglierle(context, ref, _rese(dopo));
+  }
+
+  /// Le garanzie tenute di quello che è tornato tutto indietro.
+  List<Garanzia> _rese(Scontrino s) {
+    final resi = [
+      for (final a in s.articoli)
+        if (a.resi > 0 && a.restano == 0) a.descrizione,
+    ];
+    final tutto = s.netto <= 0 || s.articoli.isNotEmpty && s.articoli.every((a) => a.restano == 0);
+    return [
+      for (final g in ref.read(garanzieDiProvider((scontrino: _id, spesa: null))))
+        if (tutto || resi.any((descrizione) => eDi(g, descrizione))) g,
+    ];
   }
 
   /// Senza articoli non c'è da scegliere: si dice solo quanto è tornato indietro.
@@ -159,6 +179,9 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
     }
     final avvio = ref.watch(avvioProvider).value ?? const Avvio(), oggi = ref.watch(oggiProvider);
     final rendendo = _scelti != null, piene = s.spesePiene.toList();
+    final tenute = ref.watch(garanzieDiProvider((scontrino: _id, spesa: null)));
+    // Di quello che si consuma non si tiene la garanzia; se qualcuno l'ha tenuta lo stesso, si vede
+    final siGarantisce = tenute.isNotEmpty || !siConsuma.contains(piene.firstOrNull?.categoria ?? s.categoria);
     return Pagina(
       titolo: s.nome ?? 'Scontrino',
       sottoIlTitolo: 4,
@@ -183,9 +206,10 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
             ),
           _Quanto(s, piene: piene, avvio: avvio, oggi: oggi),
           const SizedBox(height: 14),
-          _Reso(
+          Scadenze(
             s,
             oggi: oggi,
+            garanzie: siGarantisce ? tenute : null,
             rendendo: rendendo,
             onCassa: () => context.push('/scontrino/$_id/cassa'),
             onRendo: _lavoro ? null : () => rendendo ? _annulla() : _comincia(s),
@@ -217,6 +241,21 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
                       dove: piene.length > 1 ? avvio.progetto(r.progetto)?.nome : null,
                       oggi: oggi,
                       onTogli: _lavoro ? null : () => _togliRimborso(r),
+                    ),
+                ],
+              ),
+            ],
+            if (tenute.isNotEmpty) ...[
+              Titoletto('Garanzie', sopra: 14, azione: 'Aggiungi', onAzione: () => context.push(nuovaGaranzia(_id))),
+              Scheda(
+                righe: [
+                  for (final g in tenute)
+                    RigaIcona(
+                      Icone.scudo,
+                      g.nome,
+                      sotto: g.finita(oggi) ? fraseFinita(g, oggi) : 'Fino ${alDi(g.finoAl, oggi)}',
+                      dopo: const Icona(Icone.avanti, lato: 18),
+                      onTap: () => context.push('/garanzie/${g.id}'),
                     ),
                 ],
               ),
@@ -373,125 +412,6 @@ class _Quanto extends StatelessWidget {
       ),
     );
   }
-}
-
-// ---------------------------------------------------------------------- il reso
-
-class _Reso extends StatelessWidget {
-  const _Reso(
-    this.scontrino, {
-    required this.oggi,
-    required this.rendendo,
-    required this.onCassa,
-    required this.onRendo,
-    required this.onRicorda,
-  });
-
-  final Scontrino scontrino;
-  final DateTime oggi;
-  final bool rendendo;
-  final VoidCallback onCassa;
-  final VoidCallback? onRendo;
-  final ValueChanged<bool>? onRicorda;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = scontrino, entro = s.resoEntro, giorni = entro == null ? null : giorniTra(oggi, entro);
-    final aperto = giorni != null && giorni >= 0;
-    final tuttoReso = s.netto <= 0 || s.articoli.isNotEmpty && s.articoli.every((a) => a.restano == 0);
-    final (String sopra, String? grande) = tuttoReso
-        ? ('Hai reso tutto', null)
-        : giorni == null
-        ? ('Nessun limite segnato per il reso', null)
-        : giorni < 0
-        ? ('Il reso era possibile fino ${alGiorno(entro!, oggi)}', null)
-        : _dalGiorno(alGiorno(entro!, oggi));
-    final lascia = aperto && !tuttoReso && !rendendo;
-    return Riquadro(
-      // La riga da toccare ha già il suo spazio
-      margini: EdgeInsets.fromLTRB(16, 16, 16, lascia ? 2 : 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MergeSemantics(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(sopra, style: Stile.nome(14)),
-                      if (grande != null) Text(grande, style: Stile.titolo(22).copyWith(height: 1.5)),
-                    ],
-                  ),
-                ),
-                if (aperto && !tuttoReso && giorni > 0) ...[
-                  const SizedBox(width: 12),
-                  Text.rich(
-                    TextSpan(
-                      text: '$giorni',
-                      style: Stile.numeri(28),
-                      children: [
-                        TextSpan(
-                          text: giorni == 1 ? ' giorno' : ' giorni',
-                          style: Stile.testo(13, colore: Sistem.medio),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (tuttoReso && !rendendo)
-            Pulsante('Mostra alla cassa', primario: false, onTap: onCassa)
-          else
-            DuePulsanti(
-              Pulsante('Mostra alla cassa', stretto: true, onTap: onCassa),
-              Pulsante(rendendo ? 'Annulla' : 'Ho reso qualcosa', stretto: true, primario: false, onTap: onRendo),
-            ),
-          if (lascia)
-            Center(
-              child: Premibile(
-                onTap: onRicorda == null ? null : () => onRicorda!(s.resoChiuso),
-                raggio: 6,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  alignment: Alignment.center,
-                  child: Text.rich(
-                    TextSpan(
-                      text: s.resoChiuso ? 'Non te lo ricordo più. ' : null,
-                      children: [
-                        TextSpan(
-                          text: s.resoChiuso ? 'Ricordamelo' : 'Lascia stare',
-                          style: const TextStyle(
-                            color: Sistem.forte,
-                            decoration: TextDecoration.underline,
-                            decorationColor: Sistem.bordoForte,
-                          ),
-                        ),
-                        if (!s.resoChiuso) const TextSpan(text: ', non ricordarmelo'),
-                      ],
-                    ),
-                    textAlign: TextAlign.center,
-                    style: Stile.testo(13, colore: Sistem.medio),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// «al 15 febbraio», «all'8 febbraio», «a domani»: il giorno va in grande, quello che lo precede no.
-(String, String) _dalGiorno(String finoA) {
-  final m = RegExp(r"^(all'|al|a) ?(.+)$").firstMatch(finoA)!;
-  return ('Puoi rendere fino ${m[1]}', m[2]!);
 }
 
 // ---------------------------------------------------------------------- gli articoli

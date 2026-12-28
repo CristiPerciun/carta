@@ -33,6 +33,10 @@ void main() {
     expect(alGiorno(DateTime(2027, 1, 22), oggi), 'al 22 gennaio');
     expect(alGiorno(DateTime(2027, 2, 8), oggi), "all'8 febbraio");
     expect(alGiorno(DateTime(2027, 1, 17), oggi), 'a domani');
+    // L'anno solo se è lontano: a dicembre «fino al 10 gennaio» si capisce da sé
+    expect(alGiorno(DateTime(2028, 1, 16), oggi), 'al 16 gennaio 2028');
+    expect(alGiorno(DateTime(2025, 2, 14), oggi), 'al 14 febbraio 2025');
+    expect(alGiorno(DateTime(2027, 1, 10), DateTime(2026, 12, 28)), 'al 10 gennaio');
   });
 
   test('quante', () {
