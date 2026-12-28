@@ -31,6 +31,14 @@ class _CercaPageState extends ConsumerState<CercaPage> {
   final _fuoco = FocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    _fuoco.addListener(() {
+      if (_fuoco.hasFocus) ref.read(ricercaProvider.notifier).prepara();
+    });
+  }
+
+  @override
   void dispose() {
     _testo.dispose();
     _fuoco.dispose();
@@ -137,6 +145,13 @@ class _CercaPageState extends ConsumerState<CercaPage> {
                     child: _Garanzia(g, oggi: oggi),
                   ),
                 ),
+              for (final s in r.daControllare)
+                Colonna(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: _DaControllare(s, oggi: oggi),
+                  ),
+                ),
             ],
           ),
           SliverPadding(
@@ -183,31 +198,39 @@ class _CercaPageState extends ConsumerState<CercaPage> {
         onAzione: ref.read(ricercaProvider.notifier).subito,
       );
     }
+    // «Niente» si dice quando si è sicuri: se si sta ancora scrivendo, tra un attimo può esserci qualcosa
+    final cerco = r.testo.isNotEmpty && r.niente && r.cerco;
     final frase = Text(
       r.testo.isEmpty
           ? 'Prova con «silicone», «conad» o «29,80»'
-          : r.trovati == null
+          : cerco
           ? 'Cerco…'
-          : r.trovati!.isEmpty && r.garanzie.isEmpty
+          : r.niente
           ? 'Niente con queste parole. Prova con il nome del negozio, o con una parola sola.'
+          : r.corretto != null
+          ? 'Niente con «${r.risposta}». Ecco «${r.corretto}»: ${_quanti(r)}'
           : _quanti(r),
       style: Stile.testo(13, colore: Sistem.tenue),
     );
     return Semantics(
+      // Una riga nuova ogni volta: in quella che è rimasta vuota Flutter sul web non scrive più, e VoiceOver non la leggerebbe
+      key: ValueKey(cerco),
       container: true,
       liveRegion: true,
-      // La prima risposta arriva quasi sempre subito: «Cerco…» si dice solo se tarda
-      child: r.testo.isNotEmpty && r.trovati == null ? DopoUnAttimo(child: frase) : frase,
+      // La risposta arriva quasi sempre subito: «Cerco…» si dice solo se tarda
+      child: cerco ? DopoUnAttimo(child: frase) : frase,
     );
   }
 
-  /// «2 articoli», «1 garanzia, 3 articoli, 1 spesa», «I 60 più recenti di 83»
+  /// «2 articoli», «1 garanzia, 3 articoli, 1 spesa», «I primi 60 di 83»
   static String _quanti(Ricerca r) {
     final tutti = r.trovati!.length, articoli = r.trovati!.where((t) => t.articolo).length, spese = tutti - articoli;
-    final garanzie = r.garanzie.length;
-    if (r.altri > 0) return 'I $tutti più recenti di ${tutti + r.altri}';
+    final garanzie = r.garanzie.length, daControllare = r.daControllare.length;
+    if (r.altri > 0) return 'I primi $tutti di ${tutti + r.altri}';
     return [
       if (garanzie > 0) garanzie == 1 ? '1 garanzia' : '$garanzie garanzie',
+      if (daControllare > 0)
+        daControllare == 1 ? '1 scontrino da confermare' : '$daControllare scontrini da confermare',
       if (articoli > 0) articoli == 1 ? '1 articolo' : '$articoli articoli',
       if (spese > 0) quanteSpese(spese),
     ].join(', ');
@@ -246,6 +269,45 @@ class _Garanzia extends StatelessWidget {
   );
 }
 
+/// Uno scontrino letto e non ancora confermato: porta dove si controlla.
+class _DaControllare extends StatelessWidget {
+  const _DaControllare(this.scontrino, {required this.oggi});
+
+  final DaControllare scontrino;
+  final DateTime oggi;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scontrino, data = s.data;
+    return Premibile(
+      onTap: () => context.push('/scontrino/${s.id}'),
+      fondo: Sistem.scheda,
+      bordo: Sistem.bordo,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            const Icona(Icone.scontrino),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DueRighe(
+                s.titolo,
+                [
+                  if (s.titolo != s.negozio) s.negozio,
+                  if (data != null) giornoEMese(data, oggi),
+                  'da confermare',
+                ].join(', '),
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Icona(Icone.avanti, lato: 18),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Riga extends StatelessWidget {
   const _Riga(this.trovato, {required this.oggi});
 
@@ -277,6 +339,7 @@ class _Riga extends StatelessWidget {
                     [
                       (t.negozio ?? '').isEmpty || t.negozio == t.titolo ? giorno : '${t.negozio}, $giorno',
                       ?t.progetto,
+                      ?t.perche,
                     ].join(' · '),
                     style: Stile.testo(13, colore: Sistem.tenue),
                   ),

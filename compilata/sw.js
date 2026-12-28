@@ -6,24 +6,24 @@
 // si ricarica. Quando, lo decide la pagina (web/index.html).
 
 // Queste due le scrive tool/costruisci.sh. FILE: nome → impronta di ogni file che serve all'app.
-const VERSIONE = '20261228-155733';
+const VERSIONE = '20261228-210052';
 const FILE = {
-  'index.html': 'sha256-1VBh/finuR++A10W7YbWiLYvhlf29Cj+mVHrFR53+7U=',
-  'codice-e187e8db7f2d/assets/AssetManifest.bin': 'sha256-azmJCPpP6aFaV3LZeMwbUBl8gSWNsFx5+QFEYyJfWE8=',
-  'codice-e187e8db7f2d/assets/AssetManifest.bin.json': 'sha256-pneh9PDYJ1YeXx4IuKQY0ZPX8EGd8ND/SpK+yopMtb8=',
-  'codice-e187e8db7f2d/assets/FontManifest.json': 'sha256-aW2MkG+XTg2VM+LpBfoYBVyL94eoFiBd32doKg5ngeg=',
-  'codice-e187e8db7f2d/assets/assets/fonts/IBMPlexMono-Medium.ttf': 'sha256-T8FKc8pTup0y/XWa4coaMTMyYDXQ3TN4YrPuFjPMFW4=',
-  'codice-e187e8db7f2d/assets/assets/fonts/IBMPlexMono-Regular.ttf': 'sha256-p/3Jk/nwOHyu26TkJSETb6l+TAg3rmI5vwQTzPivAMI=',
-  'codice-e187e8db7f2d/assets/assets/fonts/IBMPlexSans-Medium.ttf': 'sha256-b3qMQhngIf98kTG8Xx96+XvNFDallXjURKjLkul5F0I=',
-  'codice-e187e8db7f2d/assets/assets/fonts/IBMPlexSans-Regular.ttf': 'sha256-bb4IJGPPdJz6BX1FwwSMkPTfAxSWSY5bW9/Qtrq7nRY=',
-  'codice-e187e8db7f2d/assets/assets/fonts/IBMPlexSans-SemiBold.ttf': 'sha256-UxHGb9bQSuRWcSNvfq5me2ccBsHcfojVLCBuX63Q+yE=',
-  'codice-e187e8db7f2d/assets/assets/fonts/SchibstedGrotesk-Bold.ttf': 'sha256-0dHtkwHxmplBYbC3Y9sRzONWIER36BvzQ00vXdhZBeA=',
-  'codice-e187e8db7f2d/assets/fonts/MaterialIcons-Regular.otf': 'sha256-2brX8md1canFWGu5ap/Tdpocd0J3HwFl8/nQiN+JweE=',
-  'codice-e187e8db7f2d/assets/fonts/fallback/Roboto-Regular.ttf': 'sha256-eehRQEZX2sIQaz0irSVtR4JKmldlRY7bcskQKkWBbZU=',
-  'codice-e187e8db7f2d/assets/packages/material_ui/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
-  'codice-e187e8db7f2d/assets/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
-  'codice-e187e8db7f2d/assets/shaders/stretch_effect.frag': 'sha256-q0EvB6W5tQtnqIWyTb4Wkpc4rihjBAfWSQySTK8KMiA=',
-  'codice-e187e8db7f2d/main.dart.js': 'sha256-Ublu5+kUg9VubTmhZTVkQ2A22qLj+a78XcBSs1mSLi8=',
+  'index.html': 'sha256-IHpjg2kxnYTtF++feYcesN7Rslfk5ugGN5WXgiGwfnM=',
+  'codice-53b49f49f047/assets/AssetManifest.bin': 'sha256-azmJCPpP6aFaV3LZeMwbUBl8gSWNsFx5+QFEYyJfWE8=',
+  'codice-53b49f49f047/assets/AssetManifest.bin.json': 'sha256-pneh9PDYJ1YeXx4IuKQY0ZPX8EGd8ND/SpK+yopMtb8=',
+  'codice-53b49f49f047/assets/FontManifest.json': 'sha256-aW2MkG+XTg2VM+LpBfoYBVyL94eoFiBd32doKg5ngeg=',
+  'codice-53b49f49f047/assets/assets/fonts/IBMPlexMono-Medium.ttf': 'sha256-T8FKc8pTup0y/XWa4coaMTMyYDXQ3TN4YrPuFjPMFW4=',
+  'codice-53b49f49f047/assets/assets/fonts/IBMPlexMono-Regular.ttf': 'sha256-p/3Jk/nwOHyu26TkJSETb6l+TAg3rmI5vwQTzPivAMI=',
+  'codice-53b49f49f047/assets/assets/fonts/IBMPlexSans-Medium.ttf': 'sha256-b3qMQhngIf98kTG8Xx96+XvNFDallXjURKjLkul5F0I=',
+  'codice-53b49f49f047/assets/assets/fonts/IBMPlexSans-Regular.ttf': 'sha256-bb4IJGPPdJz6BX1FwwSMkPTfAxSWSY5bW9/Qtrq7nRY=',
+  'codice-53b49f49f047/assets/assets/fonts/IBMPlexSans-SemiBold.ttf': 'sha256-UxHGb9bQSuRWcSNvfq5me2ccBsHcfojVLCBuX63Q+yE=',
+  'codice-53b49f49f047/assets/assets/fonts/SchibstedGrotesk-Bold.ttf': 'sha256-0dHtkwHxmplBYbC3Y9sRzONWIER36BvzQ00vXdhZBeA=',
+  'codice-53b49f49f047/assets/fonts/MaterialIcons-Regular.otf': 'sha256-2brX8md1canFWGu5ap/Tdpocd0J3HwFl8/nQiN+JweE=',
+  'codice-53b49f49f047/assets/fonts/fallback/Roboto-Regular.ttf': 'sha256-eehRQEZX2sIQaz0irSVtR4JKmldlRY7bcskQKkWBbZU=',
+  'codice-53b49f49f047/assets/packages/material_ui/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
+  'codice-53b49f49f047/assets/shaders/ink_sparkle.frag': 'sha256-LcpauT1Owp6WP5lvORYyC6YIJelTffsUmmgAjHoWsCY=',
+  'codice-53b49f49f047/assets/shaders/stretch_effect.frag': 'sha256-q0EvB6W5tQtnqIWyTb4Wkpc4rihjBAfWSQySTK8KMiA=',
+  'codice-53b49f49f047/main.dart.js': 'sha256-zUhPk526RaaLmAsTzrHsIOtytHM787soEJOLVbzTFK8=',
   'motore-674a333c1c53/canvaskit.js': 'sha256-u1WfYIDH0xKsKpErSr7J9o/z0wItSmA8d5a5sxRgZCs=',
   'motore-674a333c1c53/canvaskit.wasm': 'sha256-++1RekPoJFJAREZoPwDy6HbYNa7YRBBpV1nme2uwHNM=',
 };

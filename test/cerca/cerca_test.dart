@@ -1,6 +1,7 @@
 // La ricerca: quello che si scrive, quello che si trova, e quello che si apre.
 import 'package:carta/cerca/cerca_page.dart';
 import 'package:carta/comune/parti.dart';
+import 'package:carta/scontrini/controlla_page.dart';
 import 'package:carta/scontrini/spesa_page.dart';
 import 'package:carta/spese/correggi_page.dart';
 import 'package:flutter/material.dart';
@@ -45,7 +46,7 @@ ServerProgetti serverConArticoli() {
 
 Future<void> cerca(WidgetTester tester, String testo) async {
   await tester.enterText(find.byType(TextField), testo);
-  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump(const Duration(milliseconds: 500));
   await assesta(tester);
 }
 
@@ -121,7 +122,7 @@ void main() {
       }
       await AppVera(s.server).apri(tester, '/cerca');
       await cerca(tester, 'conad');
-      expect(find.text('I 60 più recenti di 83'), findsOneWidget);
+      expect(find.text('I primi 60 di 83'), findsOneWidget);
       await foto(tester, 'cerca/06 tante $misura');
       final fondo = find.text('Ne restano fuori altri 23: aggiungi una parola, un mese o un importo.');
       await tester.scrollUntilVisible(fondo, 600, scrollable: find.byType(Scrollable).first);
@@ -175,24 +176,206 @@ void main() {
     });
   });
 
-  group('mentre si scrive:', () {
-    testWidgets('si aspetta una pausa: una domanda sola, non una per lettera', (tester) async {
+  group('K9, perché si è trovato:', () {
+    inOgniMisura('quello che nella riga non si vede', (tester, misura) async {
+      final s = serverConArticoli();
+      s.articoli
+        ..add({
+          'tipo': 'spesa',
+          'titolo': 'Box doccia',
+          'quantita': null,
+          'negozio': null,
+          'data': '2027-01-09',
+          'progetto': 'Bagno',
+          'importo': 38000,
+          'reso_entro': null,
+          'spesa': 'doccia',
+          'scontrino': null,
+          'perche': 'Nota: consegna al piano, chiamare prima il corriere al numero che ha lasciato',
+        })
+        ..add({
+          'tipo': 'spesa',
+          'titolo': 'Doccia, idraulico',
+          'quantita': null,
+          'negozio': null,
+          'data': '2027-01-08',
+          'progetto': null,
+          'importo': 9000,
+          'reso_entro': null,
+          'spesa': 'idraulico-2',
+          'scontrino': null,
+          'perche': 'Contanti',
+        });
+      await AppVera(s.server).apri(tester, '/cerca');
+      await cerca(tester, 'doccia');
+      expect(find.textContaining('9 gennaio · Bagno · Nota: consegna al piano'), findsOneWidget);
+      expect(find.text('8 gennaio · Contanti'), findsOneWidget);
+      await foto(tester, 'cerca/09 perché $misura');
+    });
+  });
+
+  group('K10, scritto male:', () {
+    inOgniMisura('si dice che cosa si è cercato al suo posto', (tester, misura) async {
+      final s = serverConArticoli()..correzioni['siliccone'] = 'silicone';
+      await AppVera(s.server).apri(tester, '/cerca');
+      await cerca(tester, 'siliccone');
+      expect(find.text('Niente con «siliccone». Ecco «silicone»: 1 articolo'), findsOneWidget);
+      expect(trovati(tester), ['Silicone sanitario (2)']);
+      await foto(tester, 'cerca/10 corretto $misura');
+      // riscritto giusto, non c'è più niente da dire
+      await cerca(tester, 'silicone');
+      expect(find.text('1 articolo'), findsOneWidget);
+    });
+  });
+
+  group('K11, da confermare:', () {
+    ServerProgetti conUnoScontrino() => serverConArticoli()
+      ..daControllare.add({
+        'scontrino': 'nuovo',
+        'titolo': 'Zerbino cocco',
+        'negozio': 'Tecnomat',
+        'data': '2027-01-15',
+        'importo': 1990,
+      })
+      ..daControllare.add({
+        'scontrino': 'senza-data',
+        'titolo': 'Zerbini & C.',
+        'negozio': 'Zerbini & C.',
+        'data': null,
+        'importo': null,
+      });
+
+    inOgniMisura('si vede con gli altri', (tester, misura) async {
+      await AppVera(conUnoScontrino().server).apri(tester, '/cerca');
+      await cerca(tester, 'zerbin');
+      expect(find.text('2 scontrini da confermare'), findsOneWidget);
+      expect(find.text('Tecnomat, 15 gennaio, da confermare'), findsOneWidget);
+      expect(find.text('da confermare'), findsOneWidget);
+      await foto(tester, 'cerca/11 da confermare $misura');
+    });
+
+    testWidgets('toccandolo si va a controllarlo', (tester) async {
+      schermo(tester, telefono);
+      await AppVera(conUnoScontrino().server).apri(tester, '/cerca');
+      await cerca(tester, 'zerbino');
+      expect(find.text('1 scontrino da confermare'), findsOneWidget);
+      await tocca(tester, find.text('Zerbino cocco'));
+      expect(find.byType(ControllaPage), findsOneWidget);
+      expect(indirizzoDi(tester), '/scontrino/nuovo');
+    });
+  });
+
+  group('K12, mentre si scrive:', () {
+    testWidgets('si chiede a ogni lettera, e una sola non è ancora una domanda', (tester) async {
       schermo(tester, telefono);
       final s = serverConArticoli();
       await AppVera(s.server).apri(tester, '/cerca');
-      // una lettera sola non è ancora una domanda, nemmeno dopo la pausa
       await cerca(tester, 'p');
       expect(find.text('Prova con «silicone», «conad» o «29,80»'), findsOneWidget);
       for (final pezzo in ['pi', 'pia', 'pias']) {
         await tester.enterText(find.byType(TextField), pezzo);
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 60));
       }
-      expect(s.domande, isEmpty);
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(s.domande, ['pias']);
+      expect(s.domande, ['pi', 'pia', 'pias']);
+      expect(trovati(tester), hasLength(2));
       // uno spazio in fondo non cambia la domanda
       await cerca(tester, 'pias ');
-      expect(s.domande, ['pias']);
+      expect(s.domande, ['pi', 'pia', 'pias']);
+    });
+
+    testWidgets('una domanda per volta: quando torna la risposta si chiede quello che intanto si è scritto', (
+      tester,
+    ) async {
+      schermo(tester, telefono);
+      final s = serverConArticoli();
+      await AppVera(s.server).apri(tester, '/cerca');
+      s.server.viaggio = const Duration(milliseconds: 100);
+      for (final pezzo in ['si', 'sil', 'sili', 'silic']) {
+        await tester.enterText(find.byType(TextField), pezzo);
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(s.domande.length, lessThan(2));
+      await tester.pump(const Duration(milliseconds: 300));
+      await assesta(tester);
+      expect(s.domande, ['si', 'silic']);
+      expect(trovati(tester), ['Silicone sanitario (2)']);
+    });
+
+    testWidgets('se la risposta tarda, dopo un po\' si chiede lo stesso', (tester) async {
+      schermo(tester, telefono);
+      final s = serverConArticoli();
+      await AppVera(s.server).apri(tester, '/cerca');
+      s.server.viaggio = const Duration(seconds: 5);
+      await tester.enterText(find.byType(TextField), 'colla');
+      await tester.pump(const Duration(milliseconds: 50));
+      s.server.viaggio = const Duration(milliseconds: 100);
+      await tester.enterText(find.byType(TextField), 'silicone');
+      await tester.pump(const Duration(milliseconds: 380));
+      expect(trovati(tester), isEmpty);
+      await tester.pump(const Duration(milliseconds: 40));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(trovati(tester), ['Silicone sanitario (2)']);
+      await tester.pump(const Duration(seconds: 7));
+      await assesta(tester);
+      expect(trovati(tester), ['Silicone sanitario (2)'], reason: 'quella vecchia non la copre');
+    });
+
+    testWidgets('«Niente» si dice solo quando è sicuro', (tester) async {
+      schermo(tester, telefono);
+      final s = serverConArticoli();
+      await AppVera(s.server).apri(tester, '/cerca');
+      await cerca(tester, 'xq');
+      expect(find.textContaining('Niente con queste parole'), findsOneWidget);
+      s.server.viaggio = const Duration(milliseconds: 300);
+      await tester.enterText(find.byType(TextField), 'colla');
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining('Niente con queste parole'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
+      await assesta(tester);
+      expect(trovati(tester), ['Colla piastrelle C2, 25 kg (2)']);
+    });
+
+    testWidgets('chi non vede sente quanti sono anche dopo un «Cerco…»', (tester) async {
+      schermo(tester, telefono);
+      final voci = tester.ensureSemantics(), s = serverConArticoli();
+      await AppVera(s.server).apri(tester, '/cerca');
+      await cerca(tester, 'silicone');
+      final prima = tester.getSemantics(find.text('1 articolo')).id;
+      await cerca(tester, 'xq');
+      s.server.viaggio = const Duration(milliseconds: 300);
+      await cerca(tester, 'colla');
+      // la riga che intanto è rimasta vuota, nel browser non parlerebbe più: questa è un'altra
+      expect(tester.getSemantics(find.text('1 articolo')).id, isNot(prima));
+      voci.dispose();
+    });
+
+    testWidgets('aprendo la pagina, o tornando nel campo, il Raspberry si prepara prima della prima lettera', (
+      tester,
+    ) async {
+      schermo(tester, telefono);
+      final s = serverConArticoli();
+      await AppVera(s.server).apri(tester, '/cerca');
+      expect(s.preparata, 1);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await assesta(tester);
+      await tocca(tester, find.byType(TextField));
+      expect(s.preparata, 2);
+      expect(s.domande, isEmpty);
+    });
+
+    testWidgets('se cade la rete mentre si scrive, conta l\'ultima domanda', (tester) async {
+      schermo(tester, telefono);
+      final s = serverConArticoli();
+      await AppVera(s.server).apri(tester, '/cerca');
+      s.server.guasto = Guasto.spento;
+      await tester.enterText(find.byType(TextField), 'col');
+      await tester.enterText(find.byType(TextField), 'colla');
+      await tester.pump(const Duration(milliseconds: 500));
+      await assesta(tester);
+      expect(find.text('Non riesco a cercare'), findsOneWidget);
+      s.server.guasto = null;
+      await cerca(tester, 'coll');
+      expect(trovati(tester), ['Colla piastrelle C2, 25 kg (2)']);
     });
 
     testWidgets('gli ultimi risultati restano finché arrivano i nuovi', (tester) async {
@@ -232,16 +415,14 @@ void main() {
       expect(find.text('Prova con «silicone», «conad» o «29,80»'), findsOneWidget);
     });
 
-    testWidgets('«Cerca» della tastiera non aspetta la pausa', (tester) async {
+    testWidgets('«Cerca» della tastiera non chiede due volte la stessa cosa', (tester) async {
       schermo(tester, telefono);
       final s = serverConArticoli();
       await AppVera(s.server).apri(tester, '/cerca');
       await tester.enterText(find.byType(TextField), 'silicone');
       await tester.testTextInput.receiveAction(TextInputAction.search);
-      await tester.pump();
-      expect(s.domande, ['silicone']);
       await assesta(tester);
-      expect(s.domande, ['silicone'], reason: 'e non lo chiede di nuovo');
+      expect(s.domande, ['silicone']);
     });
 
     testWidgets('se la rete torna mentre si vede il guasto, si cerca da soli', (tester) async {

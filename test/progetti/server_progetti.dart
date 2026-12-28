@@ -104,8 +104,13 @@ class ServerProgetti {
   /// Gli articoli degli scontrini, per la ricerca: come nella risposta.
   final articoli = <Map<String, dynamic>>[];
 
-  /// Le domande fatte alla ricerca.
+  /// Le domande fatte alla ricerca, e quante volte si è chiesto solo di prepararsi.
   final domande = <String>[];
+  int preparata = 0;
+
+  /// Gli scontrini da controllare che la ricerca trova, se la domanda è nel titolo; e le parole che corregge.
+  final daControllare = <Map<String, dynamic>>[];
+  final correzioni = <String, String>{};
 
   void mettiFile(String id, String genere, String nome, String spesa) =>
       file[id] = {'id': id, 'genere': genere, 'nome': nome, 'tipo': 'application/pdf', 'byte': 81234, 'spesa': spesa};
@@ -213,7 +218,22 @@ class ServerProgetti {
 
   /// Tutte le parole devono esserci; un importo, un mese e un anno si riconoscono.
   Map<String, dynamic> _cerca(String q) {
+    if (q.isEmpty) {
+      preparata++;
+      return {
+        'risultati': <Object>[],
+        'altri': 0,
+        'garanzie': <Object>[],
+        'da_controllare': <Object>[],
+        'corretto': null,
+      };
+    }
     domande.add(q);
+    if (correzioni[q] case final giusta?) return {..._trova(giusta), 'corretto': giusta};
+    return _trova(q);
+  }
+
+  Map<String, dynamic> _trova(String q) {
     final voci = [
       ...articoli,
       for (final s in server.spese.values)
@@ -239,7 +259,16 @@ class ServerProgetti {
     }
 
     final parole = liscia(q).split(' '), trovati = voci.where((v) => parole.every((p) => ha(v, p))).toList();
-    return {'risultati': trovati.take(60).toList(), 'altri': trovati.length > 60 ? trovati.length - 60 : 0};
+    return {
+      'risultati': trovati.take(60).toList(),
+      'altri': trovati.length > 60 ? trovati.length - 60 : 0,
+      'garanzie': <Object>[],
+      'da_controllare': [
+        for (final s in daControllare)
+          if (liscia(s['titolo'] as String).contains(liscia(q))) s,
+      ],
+      'corretto': null,
+    };
   }
 
   http.Response _tolto(Object? _) => _json({'ok': true});
