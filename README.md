@@ -45,14 +45,14 @@ Poi apri http://127.0.0.1:8768/carta/. Con `flutter run -d chrome` l'app si apre
 
 `bash tool/costruisci.sh` compila, lascia il risultato in `build/web` e lo copia in `compilata/`, che va nel repository insieme ai sorgenti. Se manca qualcosa si ferma e dice che cosa, senza toccare la versione di prima. Dopo il push, il Raspberry prende la versione nuova da solo entro qualche minuto.
 
-Poi `node tool/prova.mjs` la apre in Edge e controlla che parta, che stia dentro gli spazi dell'iPhone, che non chieda niente fuori e che si riapra a server spento. **Va fatto sempre dopo un aggiornamento di Flutter**: la pagina corregge due abitudini della 3.47.9 (i commenti in `web/index.html` dicono quali), e un'altra versione potrebbe averne di diverse.
+Poi `node tool/prova.mjs` la apre in Edge e controlla che parta, che stia dentro gli spazi dell'iPhone, che non chieda niente fuori, che passi da sola a una versione nuova e che si riapra a server spento. **Va fatto sempre dopo un aggiornamento di Flutter**: la pagina corregge due abitudini della 3.47.9 (i commenti in `web/index.html` dicono quali), e un'altra versione potrebbe averne di diverse.
 
 ## Senza rete e aggiornamenti
 
 - **La prima apertura** scarica tutto: circa 12 MB, 5,6 con la compressione di nginx. Appena l'app si vede, `sw.js` la mette in un deposito del telefono. L'app aggiunta alla Home dell'iPhone ha un deposito suo: la prima volta va aperta da lì con la rete.
 - **Le altre volte** l'app arriva dal deposito. Al server vanno solo le chiamate a `/carta/api` e a `/casa/api`, che `sw.js` non tocca, e il controllo delle versioni: a ogni apertura, al ritorno dopo più di un minuto e ogni ora.
 - **Una versione nuova** si scarica in sottofondo, solo i file cambiati, e ogni file si confronta con la sua impronta. Entra in servizio quando ci sono tutti. Se lo scaricamento si interrompe resta quella di prima, e la volta dopo si riprende da dov'era.
-- **La si vede** alla prossima apertura. Se l'app è rimasta aperta, la pagina si ricarica da sola quando è nascosta da più di un minuto o è appena tornata dopo un'assenza così. Mai con qualcosa di scritto e non salvato: lo dice `segnaOccupato` in `lib/comune/eventi.dart`.
+- **La si vede** alla prossima apertura. Se l'app è aperta, la pagina si ricarica da sola appena la versione nuova è pronta, ma solo se nessuno la sta usando: non è ancora stata toccata (da quando si è aperta, o da quando è tornata dopo più di un minuto), o è nascosta da più di un minuto. Mai con qualcosa di scritto e non salvato: lo dice `segnaOccupato` in `lib/comune/eventi.dart`.
 - **Due versioni non si mescolano.** I file stanno in cartelle con l'impronta nel nome (`codice-…`, `motore-…`), quindi un indirizzo non cambia mai contenuto. Il deposito vecchio si toglie quando nessuna pagina lo usa più.
 
 Il server deve servire la cartella così com'è, con `Cache-Control: no-cache`, `ETag` e i tipi giusti: senza `text/javascript` e `application/wasm` l'app non parte.

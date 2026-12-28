@@ -1,7 +1,8 @@
 // Controlla la versione appena costruita, in un Edge senza finestre che si finge un iPhone:
 //   node tool/prova.mjs [cartella]        (se non la si dice, compilata/)
-// L'app parte, sta dentro gli spazi del telefono, non chiede niente fuori nemmeno per un'emoji, e a server spento si
-// riapre. Serve soprattutto dopo un aggiornamento di Flutter. Non tocca il servizio vero né i suoi dati.
+// L'app parte, sta dentro gli spazi del telefono, non chiede niente fuori nemmeno per un'emoji, passa da sola a una
+// versione nuova solo se nessuno l'ha toccata, e a server spento si riapre. Serve soprattutto dopo un aggiornamento di
+// Flutter. Non tocca il servizio vero né i suoi dati.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -17,13 +18,25 @@ const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let falliti = 0;
 const verifica = (vero, cosa, extra = '') => { falliti += !vero; console.log(`${vero ? 'ok ' : 'NO '} ${cosa}${extra === '' ? '' : ': ' + extra}`); };
 
+// Le versioni nuove si fingono: quelle dopo la vera hanno un altro nome, e basta. Di solito `pagina` e `sw` vanno insieme.
+const vera = /VERSIONE = '([^']+)'/.exec(readFileSync(join(cartella, 'index.html'), 'utf8'))[1];
+const finta = { pagina: vera, sw: vera };
+const impronta = (corpo) => createHash('sha256').update(corpo).digest('base64');
+function leggi(file, nome) {
+  const corpo = readFileSync(file);
+  if (nome === 'index.html') return Buffer.from(corpo.toString().replaceAll(vera, finta.pagina));
+  if (nome !== 'sw.js') return corpo;
+  const pagina = readFileSync(join(cartella, 'index.html'));
+  return Buffer.from(corpo.toString().replaceAll(vera, finta.sw).replace(impronta(pagina), impronta(pagina.toString().replaceAll(vera, finta.pagina))));
+}
+
 // Un server come quello vero: ogni file si ricontrolla con l'ETag. Le chiamate all'app rispondono che il servizio è fermo.
 let byte = 0;
 const server = http.createServer((q, r) => {
   const nome = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/carta\//, '') || 'index.html';
   const file = join(cartella, nome);
   if (nome.startsWith('/') || nome.startsWith('api') || !existsSync(file) || statSync(file).isDirectory()) return r.writeHead(nome.startsWith('api') ? 503 : 404).end();
-  const corpo = readFileSync(file), ETag = `"${createHash('md5').update(corpo).digest('hex')}"`;
+  const corpo = leggi(file, nome), ETag = `"${createHash('md5').update(corpo).digest('hex')}"`;
   const testa = { ETag, 'Cache-Control': 'no-cache', 'Content-Type': tipi[extname(file)] ?? 'application/octet-stream' };
   if (q.headers['if-none-match'] === ETag) return r.writeHead(304, testa).end();
   byte += corpo.length;
@@ -71,7 +84,8 @@ try {
   await manda('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148', platform: 'iPhone' });
   await manda('Page.addScriptToEvaluateOnNewDocument', { source: `
     Object.defineProperty(Navigator.prototype, 'vendor', { get: () => 'Apple Computer, Inc.' }); // Flutter prende le strade di Safari
-    addEventListener('flutter-first-frame', () => { window.primo = performance.now(); });` });
+    addEventListener('flutter-first-frame', () => { window.primo = performance.now(); });
+    try { sessionStorage.aperture = 1 + Number(sessionStorage.aperture ?? 0); } catch { /* about:blank */ }` });
 
   await manda('Page.navigate', { url: indirizzo });
   const uno = await aspetta(APERTA);
@@ -94,6 +108,27 @@ try {
 
   const depositi = await aspetta(`navigator.serviceWorker.getRegistration().then(async (r) => r?.active?.state === 'activated' && (await caches.open((await caches.keys())[0])).keys().then((k) => k.length))`);
   verifica(depositi, 'l’app è nel telefono', `${depositi} file`);
+
+  const pronta = (v) => aspetta(`navigator.serviceWorker.getRegistration().then(async (r) => r.active.state === 'activated' && !r.installing && !r.waiting && caches.has('carta-${v}'))`, 15);
+  finta.pagina = finta.sw = 'nuova-1';
+  await valuta('navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => true)');
+  const una = await pronta('nuova-1');
+  await pausa(1500);
+  verifica(una && await valuta('VERSIONE') === vera, 'già toccata: una versione nuova aspetta');
+  finta.pagina = finta.sw = 'nuova-2'; // riaprendo c'è la prima, e intanto arriva la seconda
+  await manda('Page.reload');
+  verifica(await aspetta(`VERSIONE === 'nuova-2' && ${APERTA}`, 15), 'appena aperta: passa da sola a quella nuova', await valuta('VERSIONE'));
+  // Il caso peggiore: la pagina e sw.js non vanno mai d'accordo. Si ricarica una volta, non per sempre
+  await valuta(`sessionStorage.clear(), caches.open('carta-nuova-2').then((c) => c.delete('/carta/index.html'))`);
+  finta.pagina = 'nuova-3';
+  await manda('Page.reload');
+  await aspetta(`VERSIONE === 'nuova-3' && ${APERTA}`, 15);
+  await pausa(5000);
+  const aperture = Number(await valuta('sessionStorage.aperture'));
+  verifica(aperture === 2, 'se non riesce a cambiare, non si ricarica per sempre', `aperta ${aperture} volte`);
+  finta.sw = 'nuova-3';
+  await manda('Page.reload');
+  await pronta('nuova-3');
   server.close();
   server.closeAllConnections();
   await valuta('delete window.primo');

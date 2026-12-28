@@ -56934,7 +56934,7 @@ h.push(new A.D9("Copia di sicurezza",A.a([i],t.s),n,n))}h.push(B.LG)
 h.push(B.Wm)
 h.push(A.cR("Esci",48,n,new A.aW6(this,a,b),!1,!1))
 h.push(B.aY)
-i=A.a(["Carta 0.3.0"],t.s)
+i=A.a(["Carta 0.3.1"],t.s)
 p=k.gp()
 if(p!=null){s=p.a.length!==0
 o=p}else{o=n

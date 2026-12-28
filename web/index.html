@@ -160,16 +160,24 @@
   <script>
     // ——— Le versioni nuove ———
     // sw.js conserva l'app nel telefono, scarica quelle nuove e le dà a chi apre l'app da lì in poi. Una pagina già
-    // aperta invece deve ricaricarsi: qui si sceglie quando. Solo se nessuno la sta usando (nascosta da più di un
-    // minuto, appena tornata dopo un'assenza così lunga, o non ancora disegnata), e mai con qualcosa di scritto e non
-    // salvato.
+    // aperta invece deve ricaricarsi: lo fa da sé, ma solo se nessuno la sta usando. Cioè se non è ancora stata toccata,
+    // da quando si è aperta o da quando è tornata dopo più di un minuto, o se è nascosta da più di un minuto. Mai con
+    // qualcosa di scritto e non salvato.
     (function () {
       var sw = navigator.serviceWorker;
       if (VERSIONE === 'prova' || !sw) return;
       var MINUTO = 60000;
-      var superata = false, libera = true, controllata = 0, nascosta = Date.now();
+      var nuova = '', toccata = false, controllata = 0, nascosta = Date.now();
 
-      function cambia() { if (superata && libera && !window.cartaOccupata) location.reload(); }
+      function cambia() {
+        if (!nuova || toccata || window.cartaOccupata) return;
+        try {
+          // Una volta sola per ogni versione: se ricaricando tornasse quella di prima, si girerebbe a vuoto per sempre
+          if (sessionStorage.getItem('carta-nuova') === nuova) return;
+          sessionStorage.setItem('carta-nuova', nuova);
+        } catch (e) { return; } // dove non si può scrivere: la si vedrà alla prossima apertura
+        location.reload();
+      }
       function controlla() {
         controllata = Date.now();
         sw.register('sw.js')
@@ -183,13 +191,12 @@
         // Si è toccato un avviso: si va alla sua pagina come scrivendone l'indirizzo, senza ricaricare. Se c'è qualcosa di
         // scritto e non salvato, a chiedere prima ci pensa l'app
         if (e.data && e.data.pagina) { location.hash = e.data.pagina; return; }
-        if (e.data !== VERSIONE) { superata = true; cambia(); }
+        if (e.data !== VERSIONE) { nuova = e.data; cambia(); }
       });
 
       if (sw.controller) controlla();
 
       window.addEventListener('flutter-first-frame', function () {
-        libera = false;
         saluta();
         if (!controllata) controlla(); // prima visita: l'app si conserva adesso, per non rubare la rete all'avvio
         // Che il telefono, a corto di spazio, non butti via l'app e le spese ancora da inviare
@@ -198,17 +205,18 @@
 
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) { nascosta = Date.now(); return; }
-        libera = Date.now() - nascosta > MINUTO;
-        if (!libera) return;
+        if (Date.now() - nascosta > MINUTO) toccata = false;
+        if (toccata) return;
         cambia();
         saluta();
         controlla();
-        setTimeout(function () { libera = false; }, 3000);
       });
-      ['pointerdown', 'keydown'].forEach(function (e) { window.addEventListener(e, function () { libera = false; }, true); });
+      ['pointerdown', 'keydown', 'wheel', 'click'].forEach(function (e) { // click: con VoiceOver può arrivare solo quello
+        window.addEventListener(e, function () { toccata = true; }, { capture: true, passive: true });
+      });
 
       setInterval(function () {
-        if (document.hidden && Date.now() - nascosta > MINUTO) libera = true;
+        if (document.hidden && Date.now() - nascosta > MINUTO) toccata = false;
         if (Date.now() - controllata > 60 * MINUTO) controlla();
         cambia();
       }, MINUTO);
