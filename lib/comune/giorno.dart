@@ -65,6 +65,9 @@ class AnnoMese implements Comparable<AnnoMese> {
   /// «gennaio»
   String get nome => mesi[mese - 1];
 
+  /// «a gennaio», «ad aprile»
+  String get aNome => '${nome.startsWith('a') ? 'ad' : 'a'} $nome';
+
   @override
   int compareTo(AnnoMese altro) => (anno * 12 + mese).compareTo(altro.anno * 12 + altro.mese);
 

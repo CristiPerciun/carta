@@ -145,7 +145,7 @@ class Progetti {
     required String id,
     required String genere,
     required String spesa,
-    required String progetto,
+    String? progetto,
   }) => _cambia(
     progetto,
     (api) => api.mandaFile(
@@ -154,7 +154,7 @@ class Progetti {
     ),
   );
 
-  Future<void> togli(Documento d, {required String progetto}) =>
+  Future<void> togli(Documento d, {String? progetto}) =>
       _cambia(progetto, (api) => api.chiama('DELETE', '/file/${d.id}'));
 
   /// Rilegge tutto, e la pagina del progetto [id]. Non lancia: se non va, la vista lo dice.

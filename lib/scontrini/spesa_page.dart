@@ -13,6 +13,7 @@ import '../garanzie/frasi.dart';
 import '../garanzie/garanzia.dart';
 import '../garanzie/garanzie.dart';
 import '../garanzie/resa.dart';
+import '../progetti/pezzi.dart' show nomeDocumento;
 import '../ricorrenti/frasi.dart' show alDi;
 import '../spese/avvio.dart';
 import '../spese/fogli.dart';
@@ -24,10 +25,16 @@ import 'scontrino.dart';
 import 'scontrino_aperto.dart';
 
 /// Uno scontrino confermato: quanto è costato davvero, fino a quando si può rendere, e che cosa si è già reso.
+///
+/// Dalla ricerca si apre già sugli articoli che si cercavano, un po' più chiari degli altri.
 class SpesaPage extends ConsumerStatefulWidget {
-  const SpesaPage({super.key, required this.id});
+  const SpesaPage({super.key, required this.id, this.trovate = const {}, this.cercavi = ''});
 
   final String id;
+
+  /// Le righe degli articoli trovati, e le parole con cui li si cercava.
+  final Set<int> trovate;
+  final String cercavi;
 
   @override
   ConsumerState<SpesaPage> createState() => _SpesaPageState();
@@ -48,6 +55,16 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
 
   /// Quanto è appena tornato indietro.
   int? _resi;
+
+  /// Il primo articolo trovato. Finché la pagina non è ferma lì non si vede: se no comincerebbe dall'alto, e poi salterebbe.
+  final _trovato = GlobalKey();
+  late bool _alPosto = widget.trovate.isEmpty;
+
+  void _vaiAlTrovato() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || _alPosto) return;
+    if (_trovato.currentContext case final dove?) Scrollable.ensureVisible(dove, alignment: .4);
+    setState(() => _alPosto = true);
+  });
 
   String get _id => widget.id;
   ScontrinoNotifier get _scontrino => ref.read(scontrinoProvider(_id).notifier);
@@ -182,6 +199,8 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
     final tenute = ref.watch(garanzieDiProvider((scontrino: _id, spesa: null)));
     // Di quello che si consuma non si tiene la garanzia; se qualcuno l'ha tenuta lo stesso, si vede
     final siGarantisce = tenute.isNotEmpty || !siConsuma.contains(piene.firstOrNull?.categoria ?? s.categoria);
+    final primo = s.articoli.where((a) => widget.trovate.contains(a.riga)).firstOrNull;
+    if (!_alPosto) _vaiAlTrovato();
     return Pagina(
       titolo: s.nome ?? 'Scontrino',
       sottoIlTitolo: 4,
@@ -193,96 +212,111 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
         ),
       ],
       piede: rendendo ? _segnaIlRimborso(s) : _aChePunto(piene, avvio),
-      corpo: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (letto.hasError)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                'Il Raspberry non risponde: questi sono gli ultimi dati visti',
-                style: Stile.testo(13, colore: Sistem.medio),
+      corpo: Opacity(
+        opacity: _alPosto ? 1 : 0,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (letto.hasError)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Il Raspberry non risponde: questi sono gli ultimi dati visti',
+                  style: Stile.testo(13, colore: Sistem.medio),
+                ),
               ),
+            _Quanto(s, piene: piene, avvio: avvio, oggi: oggi),
+            const SizedBox(height: 14),
+            Scadenze(
+              s,
+              oggi: oggi,
+              garanzie: siGarantisce ? tenute : null,
+              rendendo: rendendo,
+              onCassa: () => context.push('/scontrino/$_id/cassa'),
+              onRendo: _lavoro ? null : () => rendendo ? _annulla() : _comincia(s),
+              onRicorda: _lavoro ? null : (si) => _fai(() => _scontrino.chiudiReso(!si)),
             ),
-          _Quanto(s, piene: piene, avvio: avvio, oggi: oggi),
-          const SizedBox(height: 14),
-          Scadenze(
-            s,
-            oggi: oggi,
-            garanzie: siGarantisce ? tenute : null,
-            rendendo: rendendo,
-            onCassa: () => context.push('/scontrino/$_id/cassa'),
-            onRendo: _lavoro ? null : () => rendendo ? _annulla() : _comincia(s),
-            onRicorda: _lavoro ? null : (si) => _fai(() => _scontrino.chiudiReso(!si)),
-          ),
-          if (s.articoli.isNotEmpty) ...[
-            Titoletto(rendendo ? 'Che cosa hai reso?' : quantiArticoli(s.articoli.length), sopra: 14),
-            Scheda(
-              righe: [
-                for (final a in s.articoli)
-                  _Articolo(
-                    a,
-                    parte: piene.length > 1 ? avvio.progetto(piene[a.parte].progetto)?.nome ?? 'Nessun progetto' : null,
-                    rendendo: rendendo,
-                    scelti: _scelti?[a.riga],
-                    onScelti: (quanti) => _scegli(a, quanti),
-                  ),
+            if (s.articoli.isNotEmpty) ...[
+              Titoletto(rendendo ? 'Che cosa hai reso?' : quantiArticoli(s.articoli.length), sopra: 14),
+              Scheda(
+                righe: [
+                  for (final a in s.articoli)
+                    _Articolo(
+                      a,
+                      key: a == primo ? _trovato : null,
+                      cercavi: !rendendo && widget.trovate.contains(a.riga) ? widget.cercavi : null,
+                      parte: piene.length > 1
+                          ? avvio.progetto(piene[a.parte].progetto)?.nome ?? 'Nessun progetto'
+                          : null,
+                      rendendo: rendendo,
+                      scelti: _scelti?[a.riga],
+                      onScelti: (quanti) => _scegli(a, quanti),
+                    ),
+                ],
+              ),
+            ],
+            if (!rendendo) ...[
+              if (s.rimborsi.isNotEmpty) ...[
+                const Titoletto('Rimborsi', sopra: 14),
+                Scheda(
+                  righe: [
+                    for (final r in s.rimborsi)
+                      _Rimborso(
+                        r,
+                        dove: piene.length > 1 ? avvio.progetto(r.progetto)?.nome : null,
+                        oggi: oggi,
+                        onTogli: _lavoro ? null : () => _togliRimborso(r),
+                      ),
+                  ],
+                ),
               ],
-            ),
-          ],
-          if (!rendendo) ...[
-            if (s.rimborsi.isNotEmpty) ...[
-              const Titoletto('Rimborsi', sopra: 14),
-              Scheda(
-                righe: [
-                  for (final r in s.rimborsi)
-                    _Rimborso(
-                      r,
-                      dove: piene.length > 1 ? avvio.progetto(r.progetto)?.nome : null,
-                      oggi: oggi,
-                      onTogli: _lavoro ? null : () => _togliRimborso(r),
-                    ),
-                ],
-              ),
-            ],
-            if (tenute.isNotEmpty) ...[
-              Titoletto('Garanzie', sopra: 14, azione: 'Aggiungi', onAzione: () => context.push(nuovaGaranzia(_id))),
-              Scheda(
-                righe: [
-                  for (final g in tenute)
-                    RigaIcona(
-                      Icone.scudo,
-                      g.nome,
-                      sotto: g.finita(oggi) ? fraseFinita(g, oggi) : 'Fino ${alDi(g.finoAl, oggi)}',
-                      dopo: const Icona(Icone.avanti, lato: 18),
-                      onTap: () => context.push('/garanzie/${g.id}'),
-                    ),
-                ],
-              ),
-            ],
-            if (s.foto.isNotEmpty || s.detrazione || s.nota.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Scheda(
-                righe: [
-                  if (s.nota.isNotEmpty) RigaIcona(Icone.scrivi, s.nota),
-                  if (s.detrazione)
-                    RigaIcona(
-                      Icone.detrazione,
-                      'In detrazione',
-                      sotto: s.data == null ? null : 'Tieni la carta fino al 31 dicembre ${s.data!.year + 15}',
-                    ),
-                  if (s.foto.isNotEmpty)
-                    RigaIcona(
-                      Icone.immagine,
-                      s.foto.length == 1 ? 'Foto dello scontrino' : 'Foto dello scontrino, ${s.foto.length} pezzi',
-                      dopo: const Icona(Icone.avanti, lato: 18),
-                      onTap: () => context.push('/scontrino/$_id/foto'),
-                    ),
-                ],
-              ),
+              if (tenute.isNotEmpty) ...[
+                Titoletto('Garanzie', sopra: 14, azione: 'Aggiungi', onAzione: () => context.push(nuovaGaranzia(_id))),
+                Scheda(
+                  righe: [
+                    for (final g in tenute)
+                      RigaIcona(
+                        Icone.scudo,
+                        g.nome,
+                        sotto: g.finita(oggi) ? fraseFinita(g, oggi) : 'Fino ${alDi(g.finoAl, oggi)}',
+                        dopo: const Icona(Icone.avanti, lato: 18),
+                        onTap: () => context.push('/garanzie/${g.id}'),
+                      ),
+                  ],
+                ),
+              ],
+              if (s.foto.isNotEmpty || s.documenti.isNotEmpty || s.detrazione || s.nota.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Scheda(
+                  righe: [
+                    if (s.nota.isNotEmpty) RigaIcona(Icone.scrivi, s.nota),
+                    if (s.detrazione)
+                      RigaIcona(
+                        Icone.detrazione,
+                        'In detrazione',
+                        sotto: s.data == null ? null : 'Tieni la carta fino al 31 dicembre ${s.data!.year + 15}',
+                      ),
+                    if (s.foto.isNotEmpty)
+                      RigaIcona(
+                        Icone.immagine,
+                        s.foto.length == 1 ? 'Foto dello scontrino' : 'Foto dello scontrino, ${s.foto.length} pezzi',
+                        dopo: const Icona(Icone.avanti, lato: 18),
+                        onTap: () => context.push('/scontrino/$_id/foto'),
+                      ),
+                    for (final d in s.documenti)
+                      RigaIcona(
+                        d.pdf ? Icone.documento : Icone.immagine,
+                        maiuscola(nomeDocumento(d.genere, s.pagamento ?? Pagamento.carta)),
+                        sotto: d.nome,
+                        dopo: const Icona(Icone.avanti, lato: 18),
+                        onTap: () => context.push('/scontrino/$_id/file/${d.id}'),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -419,6 +453,8 @@ class _Quanto extends StatelessWidget {
 class _Articolo extends StatelessWidget {
   const _Articolo(
     this.articolo, {
+    super.key,
+    this.cercavi,
     required this.parte,
     required this.rendendo,
     required this.scelti,
@@ -426,6 +462,9 @@ class _Articolo extends StatelessWidget {
   });
 
   final Articolo articolo;
+
+  /// Le parole con cui lo si cercava, se è lui quello trovato.
+  final String? cercavi;
 
   /// Il progetto in cui sta, se lo scontrino è diviso.
   final String? parte;
@@ -437,14 +476,15 @@ class _Articolo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = articolo, scelto = scelti != null, reso = a.restano == 0 && a.resi > 0;
-    final stile = Stile.testo(14, colore: reso ? Sistem.tenue : Sistem.testo);
+    final a = articolo, scelto = scelti != null, reso = a.restano == 0 && a.resi > 0, trovato = cercavi != null;
+    final stile = trovato && !reso ? Stile.nome(14) : Stile.testo(14, colore: reso ? Sistem.tenue : Sistem.testo);
     TextStyle barrato(TextStyle s) =>
         reso ? s.copyWith(decoration: TextDecoration.lineThrough, decorationColor: Sistem.tenue) : s;
     final sotto = [?parte, if (a.resi > 0 && !reso) 'resi ${quantita(a.resi)} di ${quantita(a.quantita)}'].join(' · ');
     final riga = Container(
       constraints: const BoxConstraints(minHeight: 50),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: trovato ? 9 : 6),
+      color: trovato ? Sistem.riquadro : null,
       child: Row(
         children: [
           if (rendendo) ...[Casella(piena: scelto, spenta: a.restano == 0), const SizedBox(width: 12)],
@@ -458,7 +498,10 @@ class _Articolo extends StatelessWidget {
                   semanticsLabel: reso ? '${a.descrizione}, reso' : null,
                   style: barrato(stile),
                 ),
-                if (sotto.isNotEmpty) Text(sotto, style: Stile.testo(13, colore: Sistem.tenue)),
+                if (sotto.isNotEmpty)
+                  Text(sotto, style: Stile.testo(13, colore: trovato ? Sistem.medio : Sistem.tenue)),
+                if (trovato && cercavi!.isNotEmpty)
+                  Text('Cercavi «$cercavi»', style: Stile.testo(13, colore: Sistem.medio)),
               ],
             ),
           ),

@@ -16,11 +16,14 @@ import '../garanzie/garanzia.dart';
 import '../garanzie/garanzie.dart';
 import '../garanzie/resa.dart';
 import '../mese/mese.dart';
+import '../progetti/documenti_sheet.dart';
+import '../progetti/pezzi.dart' show nomeDocumento;
 import '../ricorrenti/frasi.dart' show alDi;
 import '../scontrini/parti_scontrino.dart' show RigaIcona;
 import 'bozza.dart';
 import 'coda.dart';
 import 'cornice.dart';
+import 'documenti.dart';
 import 'fogli.dart';
 import 'frase.dart';
 import 'spesa.dart';
@@ -252,11 +255,13 @@ class _CorreggiPageState extends ConsumerState<CorreggiPage> {
             ),
             // Come in «Nuova spesa»: se ne parla solo per i lavori di casa
             detrazione: corretta.progetto == null || rimborso ? null : corretta.detrazione,
+            nota: corretta.nota,
             onCorretta: _correggi,
           ),
           // Se viene da uno scontrino si rende da lì, articolo per articolo; una che il server non ha voluto va prima
           // sistemata, se no non vorrebbe nemmeno il rimborso
           if (!rimborso && !daScontrino && s.importo > 0 && operazione?.errore == null) ...[
+            if (operazione == null) _Documenti(s, mese: widget.mese),
             const SizedBox(height: 16),
             _Rimborsi(
               _rimborsi,
@@ -265,8 +270,8 @@ class _CorreggiPageState extends ConsumerState<CorreggiPage> {
               onRimborsa: _contati ? _rimborsa : null,
               onTogli: _togliRimborso,
             ),
-            // Una che il server non ha ancora non si può legare a una garanzia
-            if (operazione == null) _Garanzie(s, mese: widget.mese),
+            // Una che il server non ha ancora non si può legare a una garanzia, né a un documento
+            if (operazione == null) ...[_Garanzie(s, mese: widget.mese), _PrimoDocumento(s)],
           ],
         ],
       ),
@@ -360,6 +365,64 @@ class _Rimborsi extends StatelessWidget {
         ),
     ],
   );
+}
+
+/// I documenti di questa spesa: si aprono da qui. Finché non si sa se ce ne sono, o se non c'è rete, non si dice niente.
+class _Documenti extends ConsumerWidget {
+  const _Documenti(this.spesa, {required this.mese});
+
+  final Spesa spesa;
+  final AnnoMese mese;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final documenti = ref.watch(documentiSpesaProvider(spesa.id)).value ?? const <Documento>[];
+    if (documenti.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Titoletto('Documenti', sopra: 14, azione: 'Aggiungi', onAzione: () => apriDocumentiSpesa(context, spesa)),
+        Scheda(
+          righe: [
+            for (final d in documenti)
+              RigaIcona(
+                d.pdf ? Icone.documento : Icone.immagine,
+                maiuscola(nomeDocumento(d.genere, spesa.pagamento)),
+                sotto: d.nome,
+                dopo: const Icona(Icone.avanti, lato: 18),
+                onTap: () => context.push('/spesa/$mese/${spesa.id}/file/${d.id}'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// «Aggiungi un documento», in fondo, finché non ce n'è uno.
+class _PrimoDocumento extends ConsumerWidget {
+  const _PrimoDocumento(this.spesa);
+
+  final Spesa spesa;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(documentiSpesaProvider(spesa.id)).value?.isEmpty ?? false
+      ? Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Scheda(
+            righe: [
+              RigaIcona(
+                Icone.documento,
+                'Aggiungi un documento',
+                sotto: 'Fattura, ricevuta o altro',
+                dopo: const Icona(Icone.avanti, lato: 18),
+                onTap: () => apriDocumentiSpesa(context, spesa),
+              ),
+            ],
+          ),
+        )
+      : const SizedBox.shrink();
 }
 
 /// Le garanzie nate da questa spesa, e «Tieni la garanzia» finché non ce n'è una. Di quello che si consuma non si parla.

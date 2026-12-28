@@ -96,16 +96,19 @@ class MeseLetto {
   );
 }
 
-/// Una fetta del mese: una delle tre categorie più grandi, oppure «Altro» con tutte le restanti.
+/// Una fetta del mese: una categoria, oppure «Altro» con tutte quelle che restano.
 @immutable
 class Fetta {
-  const Fetta({required this.nome, required this.importo, this.colore = 0});
+  const Fetta({required this.nome, required this.importo, this.colore = 0, this.categoria});
 
   final String nome;
   final int importo;
 
-  /// Il posto nella tavolozza, 0 per «Altro».
+  /// Il posto nella tavolozza: le tre più grandi hanno il loro colore, le altre 0.
   final int colore;
+
+  /// L'id della categoria; null se ne tiene insieme più di una.
+  final String? categoria;
 }
 
 /// Un mese pronto da mostrare. Conta anche le spese non ancora partite.
@@ -114,6 +117,7 @@ class VistaMese {
   const VistaMese({
     required this.mese,
     this.spese = const [],
+    this.prima = const [],
     this.inPartenza = const {},
     this.totale = 0,
     this.confronto,
@@ -135,25 +139,54 @@ class VistaMese {
     bool vecchia = false,
   }) {
     final m = effetti(coda, note ?? letto.spese).fold(letto, (m, o) => m.con(o));
-    final inCorso = m.mese.contiene(oggi);
-    // Nel mese in corso si confrontano i giorni passati finora: un mese a metà sembrerebbe sempre migliore
-    bool finora(DateTime data) => !inCorso || data.day <= oggi.day;
     return VistaMese(
       mese: m.mese,
       spese: m.spese,
+      prima: m.prima,
       inPartenza: {
         for (final o in coda)
           if (o.dopo != null && m.spese.any((s) => s.id == o.id)) o.id,
       },
       totale: m.spese.fold(0, (somma, s) => somma + s.importo),
-      confronto: m.prima.isEmpty
-          ? null
-          : m.spese.where((s) => finora(s.data)).fold(0, (somma, s) => somma + s.importo) -
-                m.prima.where((s) => finora(s.data)).fold(0, (somma, s) => somma + s.importo),
-      stessoGiorno: inCorso,
+      confronto: _confronto(m.mese, m.spese, m.prima, oggi),
+      stessoGiorno: m.mese.contiene(oggi),
       fette: fetteDi(m.spese, categorie),
       attese: m.attese,
       aggiornata: m.letto,
+      vecchia: vecchia,
+    );
+  }
+
+  /// Nel mese in corso si confrontano i giorni passati finora: un mese a metà sembrerebbe sempre migliore.
+  static int? _confronto(AnnoMese mese, List<Spesa> spese, List<SpesaPrima> prima, DateTime oggi) {
+    if (prima.isEmpty) return null;
+    final inCorso = mese.contiene(oggi);
+    bool finora(DateTime data) => !inCorso || data.day <= oggi.day;
+    return spese.where((s) => finora(s.data)).fold(0, (somma, s) => somma + s.importo) -
+        prima.where((s) => finora(s.data)).fold(0, (somma, s) => somma + s.importo);
+  }
+
+  /// Lo stesso mese con le sole spese di casa, o le sole personali. Con null, tutte.
+  VistaMese soloDi(Ambito? ambito, {required DateTime oggi}) {
+    if (ambito == null) return this;
+    final sue = [
+      for (final s in spese)
+        if (s.ambito == ambito) s,
+    ];
+    final sueDiPrima = [
+      for (final s in prima)
+        if (s.ambito == ambito) s,
+    ];
+    return VistaMese(
+      mese: mese,
+      spese: sue,
+      prima: sueDiPrima,
+      inPartenza: inPartenza,
+      totale: sue.fold(0, (somma, s) => somma + s.importo),
+      confronto: _confronto(mese, sue, sueDiPrima, oggi),
+      stessoGiorno: stessoGiorno,
+      attese: attese,
+      aggiornata: aggiornata,
       vecchia: vecchia,
     );
   }
@@ -162,6 +195,9 @@ class VistaMese {
 
   /// Dalla più recente.
   final List<Spesa> spese;
+
+  /// Quelle del mese precedente.
+  final List<SpesaPrima> prima;
 
   /// Gli id di quelle ancora solo sul telefono.
   final Set<String> inPartenza;
@@ -186,29 +222,36 @@ class VistaMese {
   final bool vecchia;
 }
 
+/// La categoria di [s], o «Altro» se non c'è più.
+String categoriaNota(Spesa s, List<Categoria> categorie) =>
+    categorie.any((c) => c.id == s.categoria) ? s.categoria : Categoria.senza;
+
 /// Le tre categorie più grandi, ognuna con il suo nome, e il resto in «Altro». Se il resto è una categoria sola tiene
-/// il suo nome: «Altro» non direbbe niente di più.
-List<Fetta> fetteDi(List<Spesa> spese, List<Categoria> categorie) {
+/// il suo nome: «Altro» non direbbe niente di più. Con [tutte] ognuna resta per conto suo, e a colori solo quelle tre.
+List<Fetta> fetteDi(List<Spesa> spese, List<Categoria> categorie, {bool tutte = false}) {
   final somme = <String, int>{};
   for (final s in spese) {
-    final nota = categorie.any((c) => c.id == s.categoria);
-    somme.update(nota ? s.categoria : Categoria.senza, (n) => n + s.importo, ifAbsent: () => s.importo);
+    somme.update(categoriaNota(s, categorie), (n) => n + s.importo, ifAbsent: () => s.importo);
   }
   final grandi = [
     for (final c in categorie)
       if (c.id != Categoria.senza && (somme[c.id] ?? 0) > 0)
-        Fetta(nome: c.nome, importo: somme[c.id]!, colore: c.colore),
+        Fetta(nome: c.nome, importo: somme[c.id]!, colore: c.colore, categoria: c.id),
   ];
   // a pari importo restano nell'ordine delle categorie
   final posto = {for (final (i, f) in grandi.indexed) f: i};
   grandi.sort((a, b) => a.importo != b.importo ? b.importo - a.importo : posto[a]! - posto[b]!);
 
   final senza = somme[Categoria.senza] ?? 0;
-  final resto = [...grandi.skip(3), if (senza > 0) Fetta(nome: 'Altro', importo: senza)];
+  final resto = [...grandi.skip(3), if (senza > 0) Fetta(nome: 'Altro', importo: senza, categoria: Categoria.senza)];
   return [
     ...grandi.take(3),
-    if (resto.length == 1) resto.single,
-    if (resto.length > 1) Fetta(nome: 'Altro', importo: resto.fold(0, (somma, f) => somma + f.importo)),
+    if (tutte)
+      for (final f in resto) Fetta(nome: f.nome, importo: f.importo, categoria: f.categoria)
+    else if (resto.length == 1)
+      resto.single
+    else if (resto.length > 1)
+      Fetta(nome: 'Altro', importo: resto.fold(0, (somma, f) => somma + f.importo)),
   ];
 }
 

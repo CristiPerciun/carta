@@ -15,7 +15,6 @@ import 'comune/icone.dart';
 import 'comune/parti.dart';
 import 'comune/tema.dart';
 import 'garanzie/bozza_garanzia.dart';
-import 'garanzie/documento_page.dart';
 import 'garanzie/garanzia_page.dart';
 import 'garanzie/garanzie_page.dart';
 import 'garanzie/scrivi_page.dart';
@@ -35,6 +34,7 @@ import 'scontrini/scheda_page.dart';
 import 'scontrini/spesa_page.dart';
 import 'spese/cornice.dart';
 import 'spese/correggi_page.dart';
+import 'spese/documento_page.dart';
 import 'spese/elenco_page.dart';
 import 'spese/nuova_page.dart';
 
@@ -118,7 +118,7 @@ const _formaMese = r'\d{4}-(?:0[1-9]|1[0-2])', _mese = ':mese($_formaMese)';
 const _anno = r':anno(20\d{2})';
 
 /// Un codice fatto dal telefono o dal server.
-const _id = r':id([A-Za-z0-9_-]{1,64})';
+const _id = r':id([A-Za-z0-9_-]{1,64})', _file = r':file([A-Za-z0-9_-]{1,64})';
 
 final _pagine = [
   StatefulShellRoute.indexedStack(
@@ -198,6 +198,18 @@ final _pagine = [
     onExit: (context, state) => lasciaBozza(context),
   ),
   GoRoute(
+    path: '/spesa/$_mese/:id/file/$_file',
+    pageBuilder: (context, state) => _sale(
+      context,
+      state,
+      DocumentoPage.spesa(
+        AnnoMese.da(state.pathParameters['mese']!),
+        state.pathParameters['id']!,
+        state.pathParameters['file']!,
+      ),
+    ),
+  ),
+  GoRoute(
     path: '/ricorrenti/nuova',
     pageBuilder: (context, state) => _sale(context, state, const VocePage()),
     onExit: (context, state) => lasciaVoce(context),
@@ -234,20 +246,32 @@ final _pagine = [
     onExit: (context, state) => lasciaGaranzia(context),
   ),
   GoRoute(
-    path: '/garanzie/$_id/file/:file([A-Za-z0-9_-]{1,64})',
+    path: '/garanzie/$_id/file/$_file',
     pageBuilder: (context, state) =>
-        _sale(context, state, DocumentoPage(garanzia: state.pathParameters['id']!, id: state.pathParameters['file']!)),
+        _sale(context, state, DocumentoPage.garanzia(state.pathParameters['id']!, state.pathParameters['file']!)),
   ),
   GoRoute(
     path: '/scatta',
     pageBuilder: (context, state) => _sale(context, state, const ScattaPage()),
     onExit: (context, state) => lasciaScatto(context),
   ),
-  _scontrino('', (id) => ControllaPage(id: id), lascia: lasciaControlla),
-  _scontrino('/dati', (id) => DatiPage(id: id)),
-  _scontrino('/spesa', (id) => SpesaPage(id: id)),
-  _scontrino('/cassa', (id) => SchedaPage(id: id)),
-  _scontrino('/foto', (id) => FotoPage(id: id)),
+  _scontrino('', (id, _) => ControllaPage(id: id), lascia: lasciaControlla),
+  _scontrino('/dati', (id, _) => DatiPage(id: id)),
+  _scontrino(
+    '/spesa',
+    (id, q) => SpesaPage(
+      id: id,
+      trovate: {for (final r in (q['righe'] ?? '').split(',')) ?int.tryParse(r)},
+      cercavi: q['cercavi'] ?? '',
+    ),
+  ),
+  _scontrino('/cassa', (id, _) => SchedaPage(id: id)),
+  _scontrino('/foto', (id, _) => FotoPage(id: id)),
+  GoRoute(
+    path: '/scontrino/$_id/file/$_file',
+    pageBuilder: (context, state) =>
+        _sale(context, state, DocumentoPage.scontrino(state.pathParameters['id']!, state.pathParameters['file']!)),
+  ),
   GoRoute(
     path: '/accesso',
     pageBuilder: (context, state) => _ferma(state, const AccessoPage()),
@@ -274,11 +298,12 @@ StatefulShellBranch _ramo(String indirizzo, Widget pagina) => StatefulShellBranc
 /// dal bordo di iPhone.
 GoRoute _scontrino(
   String dopo,
-  Widget Function(String id) pagina, {
+  Widget Function(String id, Map<String, String> domanda) pagina, {
   Future<bool> Function(BuildContext context, String id)? lascia,
 }) => GoRoute(
   path: '/scontrino/$_id$dopo',
-  pageBuilder: (context, state) => _sale(context, state, pagina(state.pathParameters['id']!)),
+  pageBuilder: (context, state) =>
+      _sale(context, state, pagina(state.pathParameters['id']!, state.uri.queryParameters)),
   onExit: lascia == null ? null : (context, state) => lascia(context, state.pathParameters['id']!),
 );
 

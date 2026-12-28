@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +33,10 @@ class _CercaPageState extends ConsumerState<CercaPage> {
   final _testo = TextEditingController();
   final _fuoco = FocusNode();
 
+  /// «Svuota» si vede ancora, a campo vuoto: solo per chi usa un lettore di schermo, finché il cursore non è tornato.
+  bool _resta = false;
+  Timer? _attesa;
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +47,7 @@ class _CercaPageState extends ConsumerState<CercaPage> {
 
   @override
   void dispose() {
+    _attesa?.cancel();
     _testo.dispose();
     _fuoco.dispose();
     super.dispose();
@@ -48,7 +56,20 @@ class _CercaPageState extends ConsumerState<CercaPage> {
   void _svuota() {
     _testo.clear();
     ref.read(ricercaProvider.notifier).scrivi('');
-    _fuoco.requestFocus();
+    if (!SemanticsBinding.instance.semanticsEnabled) return _fuoco.requestFocus();
+    // Con un lettore di schermo il cursore è andato sul pulsante. Se sparisse adesso, il browser e Flutter non sarebbero d'accordo su
+    // dov'è, e quello che si scrive si perderebbe: prima il cursore torna nel campo, e solo dopo il pulsante se ne va.
+    setState(() => _resta = true);
+    _fuoco.unfocus();
+    _fraPoco(() {
+      _fuoco.requestFocus();
+      _fraPoco(() => setState(() => _resta = false));
+    });
+  }
+
+  void _fraPoco(VoidCallback fai) {
+    _attesa?.cancel();
+    _attesa = Timer(const Duration(milliseconds: 150), fai);
   }
 
   @override
@@ -111,7 +132,7 @@ class _CercaPageState extends ConsumerState<CercaPage> {
                           child: Icona(Icone.cerca, colore: Sistem.tenue),
                         ),
                         prefixIconConstraints: const BoxConstraints(),
-                        suffixIcon: r.testo.isEmpty && _testo.text.isEmpty
+                        suffixIcon: r.testo.isEmpty && _testo.text.isEmpty && !_resta
                             ? const SizedBox(width: 14)
                             : PulsanteIcona(Icone.chiudi, etichetta: 'Svuota', onTap: _svuota),
                         suffixIconConstraints: const BoxConstraints(),
@@ -161,7 +182,7 @@ class _CercaPageState extends ConsumerState<CercaPage> {
               itemBuilder: (context, i) => Colonna(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: _Riga(trovati[i], oggi: oggi),
+                  child: _Riga(trovati[i], cercavi: r.corretto ?? r.risposta, oggi: oggi),
                 ),
               ),
             ),
@@ -309,9 +330,10 @@ class _DaControllare extends StatelessWidget {
 }
 
 class _Riga extends StatelessWidget {
-  const _Riga(this.trovato, {required this.oggi});
+  const _Riga(this.trovato, {required this.cercavi, required this.oggi});
 
   final Trovato trovato;
+  final String cercavi;
   final DateTime oggi;
 
   @override
@@ -322,7 +344,7 @@ class _Riga extends StatelessWidget {
         : ' (${pezzi % 1000 == 0 ? pezzi ~/ 1000 : '${pezzi / 1000}'.replaceAll('.', ',')})';
     final giorno = giornoEMese(t.data, oggi);
     return Premibile(
-      onTap: () => apri(context, id: t.spesa, data: t.data, scontrino: t.scontrino),
+      onTap: () => apri(context, id: t.spesa, data: t.data, scontrino: t.scontrino, righe: t.righe, cercavi: cercavi),
       fondo: Sistem.scheda,
       bordo: Sistem.bordo,
       child: Padding(

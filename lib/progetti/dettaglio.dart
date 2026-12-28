@@ -3,8 +3,11 @@ import 'package:flutter/foundation.dart';
 import '../comune/giorno.dart';
 import '../spese/archivio.dart';
 import '../spese/coda.dart';
+import '../spese/documenti.dart';
 import '../spese/spesa.dart';
 import 'progetto.dart';
+
+export '../spese/documenti.dart' show Documento;
 
 /// Uno scontrino del progetto con qualcosa che si può ancora rendere.
 @immutable
@@ -24,17 +27,6 @@ class DaRendere {
 
   /// L'ultimo giorno utile.
   final DateTime entro;
-}
-
-/// Un file attaccato a una spesa. [genere]: «fattura», «bonifico», «altro».
-@immutable
-class Documento {
-  const Documento({required this.id, required this.genere, required this.nome});
-
-  factory Documento.daJson(Map<String, dynamic> j) =>
-      Documento(id: j['id'] as String, genere: j['genere'] as String, nome: j['nome'] as String? ?? '');
-
-  final String id, genere, nome;
 }
 
 /// Una spesa in detrazione, con i documenti che ha e quelli che le mancano.

@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../comune/giorno.dart';
+import '../spese/documenti.dart';
 import '../spese/spesa.dart';
 
 enum StatoScontrino {
@@ -210,6 +211,7 @@ class Scontrino {
     this.legge,
     this.articoli = const [],
     this.foto = const [],
+    this.documenti = const [],
     this.controlli = const [],
     this.spese = const [],
   });
@@ -253,6 +255,7 @@ class Scontrino {
       legge: _data(j['legge']),
       articoli: elenco('articoli', (a) => Articolo.daJson(a, parti)),
       foto: elenco('foto', FotoScontrino.daJson),
+      documenti: elenco('documenti', Documento.daJson),
       controlli: elenco('controlli', Controllo.daJson),
       spese: spese,
     );
@@ -300,6 +303,9 @@ class Scontrino {
 
   final List<Articolo> articoli;
   final List<FotoScontrino> foto;
+
+  /// Quelli aggiunti alle sue spese.
+  final List<Documento> documenti;
   final List<Controllo> controlli;
 
   /// Quelle nate da qui, rimborsi compresi. Vuoto finché non è confermato.
@@ -364,6 +370,7 @@ class Scontrino {
     legge: legge,
     articoli: articoli ?? this.articoli,
     foto: foto,
+    documenti: documenti,
     controlli: controlli,
     spese: spese,
   );

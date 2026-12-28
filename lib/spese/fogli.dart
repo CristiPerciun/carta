@@ -37,6 +37,21 @@ Future<String?> chiediDescrizione(BuildContext context, String attuale) => apriF
   ),
 );
 
+/// La nota di una spesa, anche vuota per toglierla. Null se si è chiuso il foglio.
+Future<String?> chiediNota(BuildContext context, String attuale) => apriFoglio<String>(
+  context,
+  titolo: 'Nota',
+  contenuto: (context) => _FoglioTesto<String>(
+    iniziale: attuale,
+    leggi: (testo) => testo.trim(),
+    aiuto: '',
+    stile: Stile.testo(16, colore: Sistem.forte),
+    maiuscole: TextCapitalization.sentences,
+    lunghezza: 2000,
+    righe: 5,
+  ),
+);
+
 /// L'indirizzo di una pagina, com'è scritto. Null se si è chiuso il foglio.
 Future<String?> chiediPagina(BuildContext context, {required String titolo, required String attuale}) =>
     apriFoglio<String>(
@@ -64,6 +79,7 @@ class _FoglioTesto<T extends Object> extends StatefulWidget {
     this.tastiera,
     this.maiuscole = TextCapitalization.none,
     this.lunghezza = 120,
+    this.righe = 1,
   });
 
   final String iniziale;
@@ -78,16 +94,22 @@ class _FoglioTesto<T extends Object> extends StatefulWidget {
   final TextCapitalization maiuscole;
   final int lunghezza;
 
+  /// Più d'una per un testo da continuare: Invio va a capo, e non conferma.
+  final int righe;
+
   @override
   State<_FoglioTesto<T>> createState() => _FoglioTestoState<T>();
 }
 
 class _FoglioTestoState<T extends Object> extends State<_FoglioTesto<T>> {
-  // Tutto selezionato: chi corregge di solito riscrive
+  // Tutto selezionato: chi corregge di solito riscrive. Un testo lungo invece si continua, dal fondo
   late final _testo = TextEditingController.fromValue(
     TextEditingValue(
       text: widget.iniziale,
-      selection: TextSelection(baseOffset: 0, extentOffset: widget.iniziale.length),
+      selection: TextSelection(
+        baseOffset: widget.righe > 1 ? widget.iniziale.length : 0,
+        extentOffset: widget.iniziale.length,
+      ),
     ),
   );
   final _fuoco = FocusNode();
@@ -116,15 +138,17 @@ class _FoglioTestoState<T extends Object> extends State<_FoglioTesto<T>> {
         focusNode: _fuoco,
         autofocus: true,
         style: widget.stile,
-        keyboardType: widget.tastiera,
+        minLines: widget.righe,
+        maxLines: widget.righe > 1 ? 8 : 1,
+        keyboardType: widget.righe > 1 ? TextInputType.multiline : widget.tastiera,
         textCapitalization: widget.maiuscole,
-        textInputAction: TextInputAction.done,
-        autocorrect: false,
+        textInputAction: widget.righe > 1 ? TextInputAction.newline : TextInputAction.done,
+        autocorrect: widget.righe > 1,
         inputFormatters: [LengthLimitingTextInputFormatter(widget.lunghezza)],
         onChanged: (_) {
           if (_sbagliato) setState(() => _sbagliato = false);
         },
-        onSubmitted: (_) => _conferma(),
+        onSubmitted: widget.righe > 1 ? null : (_) => _conferma(),
       ),
       if (_sbagliato)
         Padding(

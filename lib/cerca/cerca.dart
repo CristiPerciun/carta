@@ -23,6 +23,7 @@ class Trovato {
     this.resoEntro,
     required this.spesa,
     this.scontrino,
+    this.righe = const [],
     this.perche,
   });
 
@@ -37,6 +38,7 @@ class Trovato {
     resoEntro: j['reso_entro'] is String ? daIso(j['reso_entro'] as String) : null,
     spesa: j['spesa'] as String,
     scontrino: j['scontrino'] as String?,
+    righe: [for (final r in j['righe'] as List<dynamic>? ?? const []) r as int],
     perche: j['perche'] as String?,
   );
 
@@ -58,6 +60,9 @@ class Trovato {
   /// L'id della spesa, e dello scontrino da cui viene.
   final String spesa;
   final String? scontrino;
+
+  /// Gli articoli dello scontrino che si cercavano: lo si apre lì.
+  final List<int> righe;
 
   /// Per che cosa si è trovato, se dal resto non si capisce: «Contanti», «Nota: …».
   final String? perche;

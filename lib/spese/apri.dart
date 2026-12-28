@@ -9,5 +9,16 @@ import 'spesa.dart';
 void apriSpesa(BuildContext context, Spesa spesa, {String? scontrino}) =>
     apri(context, id: spesa.id, data: spesa.data, scontrino: scontrino ?? spesa.scontrino);
 
-void apri(BuildContext context, {required String id, required DateTime data, String? scontrino}) =>
-    context.push(scontrino == null ? '/spesa/${AnnoMese.di(data)}/$id' : '/scontrino/$scontrino/spesa');
+/// Se si cercavano degli articoli, lo scontrino si apre già su di loro: [righe] dice quali, e [cercavi] con che parole.
+void apri(
+  BuildContext context, {
+  required String id,
+  required DateTime data,
+  String? scontrino,
+  List<int> righe = const [],
+  String cercavi = '',
+}) => context.push(
+  scontrino == null
+      ? '/spesa/${AnnoMese.di(data)}/$id'
+      : '${Uri(path: '/scontrino/$scontrino/spesa', queryParameters: righe.isEmpty ? null : {'righe': righe.join(','), 'cercavi': cercavi})}',
+);

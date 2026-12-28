@@ -33,6 +33,7 @@ ServerProgetti serverConArticoli() {
     'reso_entro': reso,
     'spesa': 'da-$titolo',
     'scontrino': 'sc-$data',
+    'righe': [s.articoli.length + 1],
   });
   articolo('Colla piastrelle C2, 25 kg', 2000, 'Tecnomat', '2027-01-16', 'Bagno', 2980, '2027-02-15');
   articolo('Silicone sanitario', 2000, 'Tecnomat', '2027-01-16', 'Bagno', 1290, '2027-02-15');
@@ -349,6 +350,37 @@ void main() {
       voci.dispose();
     });
 
+    bool cursore(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+
+    testWidgets('svuotando, il cursore resta nel campo', semanticsEnabled: false, (tester) async {
+      schermo(tester, telefono);
+      await AppVera(serverConArticoli().server).apri(tester, '/cerca');
+      await cerca(tester, 'colla');
+      await tester.tap(find.byWidgetPredicate((w) => w is PulsanteIcona && w.etichetta == 'Svuota'));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(cursore(tester), isTrue, reason: 'se no la tastiera del telefono si chiuderebbe');
+      }
+      await assesta(tester);
+      expect(find.text('Prova con «silicone», «conad» o «29,80»'), findsOneWidget);
+    });
+
+    testWidgets('con un lettore di schermo «Svuota» sparisce solo quando il cursore è tornato', (tester) async {
+      schermo(tester, telefono);
+      await AppVera(serverConArticoli().server).apri(tester, '/cerca');
+      await cerca(tester, 'colla');
+      final svuota = find.bySemanticsLabel('Svuota');
+      await tester.tap(svuota);
+      await tester.pump();
+      for (final (dopo, c, si) in [(100, false, true), (100, true, true), (150, true, false)]) {
+        await tester.pump(Duration(milliseconds: dopo));
+        expect(cursore(tester), c);
+        expect(svuota, si ? findsOneWidget : findsNothing);
+      }
+      await cerca(tester, 'silicone');
+      expect(trovati(tester), ['Silicone sanitario (2)']);
+    });
+
     testWidgets('aprendo la pagina, o tornando nel campo, il Raspberry si prepara prima della prima lettera', (
       tester,
     ) async {
@@ -448,7 +480,8 @@ void main() {
       expect(find.text('Reso fino al 15 febbraio'), findsOneWidget);
       await tocca(tester, find.text('Silicone sanitario (2)'));
       expect(find.byType(SpesaPage), findsOneWidget);
-      expect(indirizzoDi(tester), '/scontrino/sc-2027-01-16/spesa');
+      // già sulla sua riga, e con quello che si cercava
+      expect(indirizzoDi(tester), '/scontrino/sc-2027-01-16/spesa?righe=2&cercavi=silicone');
       Navigator.of(tester.element(find.byType(SpesaPage))).pop();
       await assesta(tester);
       expect(find.byType(CercaPage), findsOneWidget);

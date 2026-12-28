@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../comune/euro.dart';
+import '../comune/giorno.dart';
 import '../comune/icone.dart';
 import '../comune/parole.dart';
 import '../comune/parti.dart';
@@ -66,11 +67,70 @@ class RiquadroSpeso extends StatelessWidget {
   );
 }
 
+/// Lo speso di un mese nel suo elenco, con tutte le categorie: toccandone una restano solo le sue spese.
+class RiquadroCategorie extends StatelessWidget {
+  const RiquadroCategorie(
+    this.vista, {
+    super.key,
+    required this.mese,
+    required this.fette,
+    required this.oggi,
+    required this.scelta,
+    required this.onScelta,
+  });
+
+  /// Null: ancora non si sa. Il posto resta, così quando arriva il totale non si sposta.
+  final VistaMese? vista;
+  final AnnoMese mese;
+  final List<Fetta> fette;
+  final DateTime oggi;
+
+  /// L'id della categoria che si sta guardando, o null.
+  final String? scelta;
+  final ValueChanged<String?> onScelta;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = vista;
+    return Riquadro(
+      margini: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(mese.contiene(oggi) ? 'Speso finora' : 'Speso ${mese.aNome}', style: Stile.nome(14)),
+                SuUnaRiga(v == null ? '€\u00A0—' : euro(v.totale, simbolo: true), stile: Stile.numeri(34, alto: 1.25)),
+                if (v != null && v.confronto != null)
+                  Text(fraseConfronto(v), style: Stile.testo(13, colore: Sistem.medio)),
+                if (v != null) DatiVecchi(v, oggi: oggi),
+              ],
+            ),
+          ),
+          FaPosto(
+            child: fette.isEmpty
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    children: [
+                      Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 6), child: _Barra(fette)),
+                      _Legenda(fette, scelta: scelta, onScelta: onScelta),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// «311,45 in più di dicembre, allo stesso giorno». Se il mese prima non ha spese, quante sono queste.
 String fraseConfronto(VistaMese v) {
   final differenza = v.confronto;
   if (differenza == null) {
-    return v.spese.isEmpty ? 'Nessuna spesa a ${v.mese.nome}' : quanteSpese(v.spese.length);
+    return v.spese.isEmpty ? 'Nessuna spesa ${v.mese.aNome}' : quanteSpese(v.spese.length);
   }
   final prima = '${v.mese.prima.nome}${v.stessoGiorno ? ', allo stesso giorno' : ''}';
   if (differenza == 0) return 'Uguale a $prima';
@@ -155,16 +215,21 @@ class _Macchia extends StatelessWidget {
 
 /// Su due colonne, su una se le scritte non ci stanno.
 class _Legenda extends StatelessWidget {
-  const _Legenda(this.fette);
+  const _Legenda(this.fette, {this.scelta, this.onScelta});
 
   final List<Fetta> fette;
+
+  /// Se c'è [onScelta] ogni voce si tocca, e ritoccando quella [scelta] si torna a tutte.
+  final String? scelta;
+  final ValueChanged<String?>? onScelta;
 
   @override
   Widget build(BuildContext context) {
     final voci = [
       for (final f in fette)
-        MergeSemantics(
-          child: Row(
+        _daToccare(
+          f,
+          Row(
             children: [
               SizedBox.square(dimension: 8, child: _Macchia(f.colore, raggio: 2)),
               const SizedBox(width: 8),
@@ -177,17 +242,19 @@ class _Legenda extends StatelessWidget {
           ),
         ),
     ];
+    // Quelle che si toccano hanno già il loro spazio intorno
+    final fitte = onScelta != null;
     return LayoutBuilder(
       builder: (context, c) {
         final colonne = c.maxWidth < MediaQuery.textScalerOf(context).scale(290) ? 1 : 2;
         return Column(
           children: [
             for (var i = 0; i < voci.length; i += colonne) ...[
-              if (i > 0) const SizedBox(height: 6),
+              if (i > 0 && !fitte) const SizedBox(height: 6),
               Row(
                 children: [
                   for (var j = 0; j < colonne; j++) ...[
-                    if (j > 0) const SizedBox(width: 16),
+                    if (j > 0 && !fitte) const SizedBox(width: 16),
                     Expanded(child: i + j < voci.length ? voci[i + j] : const SizedBox()),
                   ],
                 ],
@@ -198,6 +265,20 @@ class _Legenda extends StatelessWidget {
       },
     );
   }
+
+  /// Nome e cifra si leggono insieme: se la voce si tocca li unisce già [Premibile].
+  Widget _daToccare(Fetta f, Widget voce) => onScelta == null
+      ? MergeSemantics(child: voce)
+      : Premibile(
+          onTap: () => onScelta!(f.categoria == scelta ? null : f.categoria),
+          selezionato: f.categoria == scelta,
+          fondo: f.categoria == scelta ? Sistem.n600 : Colors.transparent,
+          raggio: 6,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: voce),
+          ),
+        );
 }
 
 // ---------------------------------------------------------------------- Scatta e Scrivi

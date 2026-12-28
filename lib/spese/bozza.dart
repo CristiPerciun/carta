@@ -17,10 +17,11 @@ class Correzioni {
     this.pagamento,
     this.ambito,
     this.detrazione,
+    this.nota,
   });
 
   final int? importo;
-  final String? descrizione, categoria;
+  final String? descrizione, categoria, nota;
   final DateTime? data;
 
   /// In un record, per distinguere «nessun progetto» da «non toccato».
@@ -37,7 +38,8 @@ class Correzioni {
       progetto == null &&
       pagamento == null &&
       ambito == null &&
-      detrazione == null;
+      detrazione == null &&
+      nota == null;
 
   /// Queste, più quelle di [nuove].
   Correzioni piu(Correzioni nuove) => Correzioni(
@@ -49,6 +51,7 @@ class Correzioni {
     pagamento: nuove.pagamento ?? pagamento,
     ambito: nuove.ambito ?? ambito,
     detrazione: nuove.detrazione ?? detrazione,
+    nota: nuove.nota ?? nota,
   );
 
   FraseLetta su(FraseLetta f) => FraseLetta(
@@ -70,6 +73,7 @@ class Correzioni {
     pagamento: pagamento,
     ambito: ambito,
     detrazione: detrazione,
+    nota: nota,
   );
 }
 

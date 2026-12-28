@@ -23,6 +23,82 @@ List<(String, int, int)> fette(Map<String, int> importi) => [
 ];
 
 void main() {
+  group('T7, un mese da guardare per categoria', () {
+    const categorie = [
+      Categoria(id: 'casa', nome: 'Casa e lavori', colore: 1),
+      Categoria(id: 'alimentari', nome: 'Alimentari', colore: 2),
+      Categoria(id: 'trasporti', nome: 'Trasporti', colore: 5),
+      Categoria(id: 'salute', nome: 'Salute', colore: 7),
+      Categoria(id: 'fuori', nome: 'Fuori casa', colore: 6),
+      Categoria(id: 'altro', nome: 'Altro'),
+    ];
+    Spesa una(String categoria, int importo, {Ambito ambito = Ambito.casa, int giorno = 10}) => Spesa(
+      id: '$categoria $importo',
+      importo: importo,
+      data: DateTime(2027, 1, giorno),
+      descrizione: 'x',
+      categoria: categoria,
+      ambito: ambito,
+      modificata: 1,
+    );
+
+    test('tutte, le tre più grandi a colori, «Altro» in fondo anche se è la più grande', () {
+      final tutte = fetteDi(
+        [
+          una('altro', 9000),
+          una('casa', 500),
+          una('alimentari', 400),
+          una('salute', 30),
+          una('trasporti', 200),
+          una('fuori', 20),
+          una('tolta', 1), // una categoria che non c'è più
+        ],
+        categorie,
+        tutte: true,
+      );
+      expect(
+        [for (final f in tutte) (f.categoria, f.importo, f.colore)],
+        [
+          ('casa', 500, 1),
+          ('alimentari', 400, 2),
+          ('trasporti', 200, 5),
+          ('salute', 30, 0),
+          ('fuori', 20, 0),
+          ('altro', 9001, 0),
+        ],
+      );
+      expect(categoriaNota(una('tolta', 1), categorie), 'altro');
+      expect(fetteDi([una('altro', 9)], categorie, tutte: true).single.categoria, 'altro');
+    });
+
+    test('di casa, o personali: totale e confronto sono i loro', () {
+      final v = VistaMese.di(
+        MeseLetto(
+          mese: const AnnoMese(2027, 1),
+          spese: [
+            una('casa', 1000),
+            una('fuori', 300, ambito: Ambito.personale),
+            una('fuori', 50, ambito: Ambito.personale, giorno: 20),
+          ],
+          prima: [
+            (id: 'a', data: DateTime(2026, 12, 5), importo: 700, ambito: Ambito.casa),
+            (id: 'b', data: DateTime(2026, 12, 9), importo: 100, ambito: Ambito.personale),
+            (id: 'c', data: DateTime(2026, 12, 30), importo: 9999, ambito: Ambito.personale),
+          ],
+        ),
+        categorie: categorie,
+        oggi: DateTime(2027, 1, 16),
+      );
+      final oggi = DateTime(2027, 1, 16),
+          casa = v.soloDi(Ambito.casa, oggi: oggi),
+          mie = v.soloDi(Ambito.personale, oggi: oggi);
+      expect((casa.totale, casa.confronto, casa.spese.length), (1000, 300, 1));
+      expect((mie.totale, mie.confronto, mie.spese.length), (350, 200, 2)); // fino al 16: 300 contro 100
+      expect(v.soloDi(null, oggi: oggi), same(v));
+      expect((v.totale, v.confronto), (1350, 500));
+    });
+  });
+
   group('le fette', () {
     test('le tre più grandi, e il resto in «Altro»', () {
       expect(fette({'alimentari': 100, 'casa': 500, 'fuori': 30, 'salute': 40, 'trasporti': 200}), [

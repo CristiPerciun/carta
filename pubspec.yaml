@@ -1,7 +1,7 @@
 name: carta
 description: "Carta: spese, progetti di casa e scontrini. App web servita dal Raspberry (carta-sv)."
 publish_to: 'none'
-version: 0.5.0+7
+version: 0.6.0+8
 
 environment:
   sdk: ^3.13.7

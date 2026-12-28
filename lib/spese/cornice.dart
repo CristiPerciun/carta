@@ -166,12 +166,15 @@ Future<bool> lasciaBozza(BuildContext context) async {
 
 /// Quello che si è capito, una riga per cosa. Ogni riga si tocca e si corregge.
 class RigheSpesa extends ConsumerWidget {
-  const RigheSpesa(this.valori, {super.key, this.detrazione, required this.onCorretta});
+  const RigheSpesa(this.valori, {super.key, this.detrazione, this.nota, required this.onCorretta});
 
   final FraseLetta valori;
 
   /// Se va in detrazione. Null: non se ne parla, e la riga non c'è.
   final bool? detrazione;
+
+  /// Vuota se non ce n'è una. Null: non se ne parla.
+  final String? nota;
   final ValueChanged<Correzioni> onCorretta;
 
   @override
@@ -270,6 +273,14 @@ class RigheSpesa extends ConsumerWidget {
             si ? 'Sì, tieni la carta fino a fine ${v.data.year + 15}' : 'No',
             onTap: () => onCorretta(Correzioni(detrazione: !si)),
           ),
+        if (nota case final nota?)
+          _Riga(
+            'Nota',
+            nota.isEmpty ? 'Nessuna' : nota,
+            icona: Icone.matita,
+            daLeggere: nota.isNotEmpty,
+            onTap: () => correggi(chiediNota(context, nota), (testo) => Correzioni(nota: testo)),
+          ),
       ],
     );
   }
@@ -284,6 +295,7 @@ class _Riga extends StatelessWidget {
     this.alto = 50,
     this.stile,
     this.intero = false,
+    this.daLeggere = false,
   });
 
   final String nome, valore;
@@ -295,6 +307,9 @@ class _Riga extends StatelessWidget {
   /// Su una riga sola, anche a costo di rimpicciolirsi.
   final bool intero;
 
+  /// Un testo lungo: tutto, e dall'inizio della riga come lo si legge.
+  final bool daLeggere;
+
   @override
   Widget build(BuildContext context) {
     final aspetto = stile ?? Stile.testo(14);
@@ -305,17 +320,20 @@ class _Riga extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: alto),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: daLeggere ? 14 : 6),
           child: Row(
+            crossAxisAlignment: daLeggere ? CrossAxisAlignment.start : CrossAxisAlignment.center,
             children: [
               Text(nome, style: Stile.testo(14, colore: Sistem.tenue)),
               const SizedBox(width: 12),
               Expanded(
                 child: Align(
-                  alignment: Alignment.centerRight,
+                  alignment: daLeggere ? Alignment.centerLeft : Alignment.centerRight,
                   heightFactor: 1,
                   child: intero
                       ? SuUnaRiga(valore, stile: aspetto)
+                      : daLeggere
+                      ? Text(valore, style: aspetto)
                       : Text(
                           valore,
                           textAlign: TextAlign.end,

@@ -141,6 +141,12 @@ class ServerProgetti {
         'Questo progetto ha delle spese: segnalo come finito',
       ),
       ('DELETE', ['progetti', final id]) => _tolto(server.progetti.remove(id)),
+      ('GET', ['spese', final id, 'documenti']) => _json({
+        'documenti': [
+          for (final f in file.values)
+            if (f['spesa'] == id) {...f}..remove('spesa'),
+        ],
+      }),
       ('PUT', ['file', final id]) => _mandato(id, r),
       ('DELETE', ['file', final id]) => _tolto(file.remove(id)),
       _ => null,

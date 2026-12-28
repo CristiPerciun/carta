@@ -225,7 +225,8 @@ class ServerFinto {
       });
     }
     if (dove.startsWith('/mese/')) return _json(_mese(AnnoMese.da(dove.substring('/mese/'.length))));
-    if (dove.startsWith('/spese/')) {
+    // i documenti di una spesa li dà la parte dei progetti
+    if (dove.startsWith('/spese/') && !dove.endsWith('/documenti')) {
       final id = dove.substring('/spese/'.length);
       if (rifiuta[id] case final frase?) return _json({'detail': frase}, 400);
       if (r.method == 'DELETE') return _togli(id);

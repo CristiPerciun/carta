@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../comune/euro.dart';
 import '../comune/giorno.dart';
 import '../comune/icone.dart';
 import '../comune/oggi.dart';
@@ -20,22 +19,18 @@ import 'righe.dart';
 import 'spesa.dart';
 
 enum _Filtro {
-  tutte('Tutte', 'Nessuna spesa'),
-  casa('Di casa', 'Nessuna spesa di casa'),
-  personali('Personali', 'Nessuna spesa personale');
+  tutte('Tutte', 'Nessuna spesa', null),
+  casa('Di casa', 'Nessuna spesa di casa', Ambito.casa),
+  personali('Personali', 'Nessuna spesa personale', Ambito.personale);
 
-  const _Filtro(this.nome, this.nessuna);
+  const _Filtro(this.nome, this.nessuna, this.ambito);
 
   final String nome, nessuna;
-
-  bool tiene(Spesa s) => switch (this) {
-    tutte => true,
-    casa => s.ambito == Ambito.casa,
-    personali => s.ambito == Ambito.personale,
-  };
+  final Ambito? ambito;
 }
 
-/// Tutte le spese di un mese. Si arriva da «Tutte», e con le frecce si va agli altri mesi.
+/// Tutte le spese di un mese, con le categorie in cima. Si arriva da «Tutte», e con le frecce si va agli altri mesi: quello
+/// che si è scelto di guardare resta, così si confronta la stessa categoria da un mese all'altro.
 class ElencoPage extends ConsumerStatefulWidget {
   const ElencoPage({super.key, required this.mese});
 
@@ -47,6 +42,9 @@ class ElencoPage extends ConsumerStatefulWidget {
 
 class _ElencoPageState extends ConsumerState<ElencoPage> {
   _Filtro _filtro = _Filtro.tutte;
+
+  /// L'id della categoria che si guarda da sola, o null.
+  String? _categoria;
 
   /// Al posto di questo mese, e non sopra: «indietro» torna alla pagina Mese e non li ripercorre tutti.
   void _vai(AnnoMese mese) => Router.neglect(context, () => context.go('/spese/$mese'));
@@ -61,7 +59,9 @@ class _ElencoPageState extends ConsumerState<ElencoPage> {
     // Dopo il mese in corso si va solo se c'è già qualcosa
     final avanti =
         mese.compareTo(inCorso) < 0 || (ref.watch(vistaMeseProvider(mese.dopo)).value?.spese.isNotEmpty ?? false);
-    final spese = vista.value?.spese.where(_filtro.tiene).toList();
+    final mia = vista.value?.soloDi(_filtro.ambito, oggi: oggi), categorie = avvio.categorie;
+    final spese = mia?.spese.where((s) => _categoria == null || categoriaNota(s, categorie) == _categoria).toList();
+    final categoria = _categoria == null ? null : avvio.categoria(_categoria)?.nome ?? 'Altro';
 
     // Scorre tutta la larghezza, anche con il puntatore fuori dalla colonna
     final lato = max(0.0, (MediaQuery.sizeOf(context).width - Colonna.larghezza) / 2);
@@ -96,23 +96,39 @@ class _ElencoPageState extends ConsumerState<ElencoPage> {
                             PulsanteIcona(Icone.profilo, etichetta: 'Profilo', onTap: () => apriProfilo(context)),
                           ],
                         ),
-                        _Totale(spese, finoA: mese == inCorso ? oggi.day : null),
-                        if (vista.value case final v?)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: DatiVecchi(v, oggi: oggi),
-                          ),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: RiquadroCategorie(
+                            mia,
+                            mese: mese,
+                            fette: fetteDi(mia?.spese ?? const [], categorie, tutte: true),
+                            oggi: oggi,
+                            scelta: _categoria,
+                            onScelta: (c) => setState(() => _categoria = c),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                           child: Linguette(
                             {for (final f in _Filtro.values) f: f.nome},
                             scelta: _filtro,
                             onScelta: (f) => setState(() => _filtro = f),
                           ),
                         ),
+                        if (spese != null && (spese.isNotEmpty || categoria != null))
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Titoletto(
+                              categoria ?? 'Tutte le spese',
+                              sotto: spese.isEmpty ? null : _quante(spese.length, mese == inCorso ? oggi.day : null),
+                              sopra: 14,
+                              azione: categoria == null ? null : 'Tutte',
+                              onAzione: () => setState(() => _categoria = null),
+                            ),
+                          ),
                         if (spese == null || spese.isEmpty)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                            padding: EdgeInsets.fromLTRB(20, categoria == null ? 18 : 0, 20, 4),
                             child: spese == null && vista.hasError
                                 ? Messaggio(
                                     titolo: 'Il mese non arriva',
@@ -121,7 +137,9 @@ class _ElencoPageState extends ConsumerState<ElencoPage> {
                                     onAzione: () => ref.read(aggiornaProvider)(mese),
                                   )
                                 : Text(
-                                    spese == null ? 'Leggo il mese…' : '${_filtro.nessuna} a ${mese.nome}.',
+                                    spese == null
+                                        ? 'Leggo il mese…'
+                                        : '${_filtro.nessuna}${categoria == null ? '' : ' in «$categoria»'} ${mese.aNome}.',
                                     style: Stile.testo(14, colore: Sistem.tenue),
                                   ),
                           ),
@@ -144,55 +162,13 @@ class _ElencoPageState extends ConsumerState<ElencoPage> {
   }
 }
 
-/// Quanto fanno le spese scelte e quante sono: «9 spese al 16» nel mese in corso.
-class _Totale extends StatelessWidget {
-  const _Totale(this.spese, {required this.finoA});
-
-  /// Null: ancora non si sa. Il posto resta, così quando arrivano non si sposta niente.
-  final List<Spesa>? spese;
-  final int? finoA;
-
-  @override
-  Widget build(BuildContext context) {
-    final totale = spese?.fold(0, (somma, s) => somma + s.importo);
-    final giorno = switch (finoA) {
+/// «31 spese», e nel mese in corso «9 spese al 16».
+String _quante(int quante, int? finoA) =>
+    '${quanteSpese(quante)}${switch (finoA) {
       null => '',
       8 || 11 => " all'$finoA",
       _ => ' al $finoA',
-    };
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              heightFactor: 1,
-              child: SuUnaRiga(
-                totale == null ? '€\u00A0—' : euro(totale, simbolo: true),
-                stile: Stile.numeri(34, alto: 1.25),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 130),
-            child: Padding(
-              // sulla stessa linea di base del totale
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                spese == null || spese!.isEmpty ? '' : '${quanteSpese(spese!.length)}$giorno',
-                textAlign: TextAlign.end,
-                style: Stile.testo(13, colore: Sistem.tenue),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+    }}';
 
 class _Riga extends StatelessWidget {
   const _Riga(this.spesa, {required this.nota, required this.onTap});
