@@ -8,6 +8,7 @@ import '../comune/icone.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
 import '../spese/cornice.dart';
+import '../spese/spesa.dart';
 import 'parti_scontrino.dart';
 import 'schermo.dart';
 import 'scontrino.dart';
@@ -168,6 +169,16 @@ class _Dati extends StatelessWidget {
             manca: 'non lette',
           ),
         ]),
+        // In contanti non c'è, e non è un dato che manca
+        if (s.transazione != null || (s.pagamento ?? Pagamento.carta) == Pagamento.carta)
+          _Riga([
+            _Dato.tanti(
+              'Codice di transazione',
+              s.transazione?.split(RegExp(r'\s*[,;\n]\s*')) ?? const [],
+              misura: 26,
+              manca: 'non segnato',
+            ),
+          ]),
         _Riga(ultima: true, [
           _Dato('Partita IVA', s.partitaIva, misura: 18, alto: 1.5, manca: 'non letta'),
           // Chi non lo dà alla cassa non ce l'ha: non è un dato che manca
@@ -202,10 +213,15 @@ class _Riga extends StatelessWidget {
 
 /// Un dato con il suo nome sopra. Se manca lo si dice: uno spazio vuoto sembrerebbe un errore.
 class _Dato extends StatelessWidget {
-  const _Dato(this.nome, this.valore, {required this.misura, this.alto = 1.3, required this.manca, this.sotto});
+  _Dato(String nome, String? valore, {required double misura, double alto = 1.3, required String manca, String? sotto})
+    : this.tanti(nome, [?valore], misura: misura, alto: alto, manca: manca, sotto: sotto);
+
+  /// Uno accanto all'altro, e a capo quando non ci stanno.
+  const _Dato.tanti(this.nome, this.valori, {required this.misura, this.alto = 1.3, required this.manca, this.sotto});
 
   final String nome, manca;
-  final String? valore, sotto;
+  final List<String> valori;
+  final String? sotto;
   final double misura, alto;
 
   @override
@@ -217,12 +233,26 @@ class _Dato extends StatelessWidget {
         children: [
           Text(nome, style: spiega),
           // Un numero spezzato su due righe si detta male: piuttosto si rimpicciolisce
-          SuUnaRiga(
-            valore ?? manca,
-            stile: valore == null
-                ? Stile.numeri(misura > 26 ? 26 : misura, colore: Sistem.n500, alto: alto)
-                : Stile.numeri(misura, colore: Sistem.n900, alto: alto).copyWith(letterSpacing: misura > 40 ? -1 : 0),
-          ),
+          if (valori.isEmpty)
+            SuUnaRiga(
+              manca,
+              stile: Stile.numeri(misura > 26 ? 26 : misura, colore: Sistem.n500, alto: alto),
+            )
+          else
+            Wrap(
+              spacing: 24,
+              children: [
+                for (final v in valori)
+                  SuUnaRiga(
+                    v,
+                    stile: Stile.numeri(
+                      misura,
+                      colore: Sistem.n900,
+                      alto: alto,
+                    ).copyWith(letterSpacing: misura > 40 ? -1 : 0),
+                  ),
+              ],
+            ),
           if (sotto != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),

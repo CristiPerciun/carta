@@ -196,6 +196,7 @@ class Scontrino {
     this.numero,
     this.totale,
     this.pagamento,
+    this.transazione,
     this.iva = const [],
     this.codiceFiscale,
     this.codiceLotteria,
@@ -240,6 +241,7 @@ class Scontrino {
       numero: _testo(j['numero']),
       totale: j['totale'] as int?,
       pagamento: Pagamento.values.asNameMap()[j['pagamento']],
+      transazione: _testo(j['transazione']),
       iva: elenco('iva', VoceIva.daJson),
       codiceFiscale: _testo(j['codice_fiscale']),
       codiceLotteria: _testo(j['codice_lotteria']),
@@ -281,6 +283,10 @@ class Scontrino {
   final String? numero;
   final int? totale;
   final Pagamento? pagamento;
+
+  /// I codici stampati sulla ricevuta della carta, ognuno con la sua sigla: «AUT 123456, STAN 000123». Per un reso certi negozi
+  /// vogliono anche questi.
+  final String? transazione;
   final List<VoceIva> iva;
   final String? codiceFiscale, codiceLotteria;
   final String? progetto, categoria;
@@ -331,6 +337,7 @@ class Scontrino {
     String? Function()? numero,
     int? Function()? totale,
     Pagamento? Function()? pagamento,
+    String? Function()? transazione,
     List<VoceIva>? iva,
     String? Function()? codiceFiscale,
     String? Function()? codiceLotteria,
@@ -355,6 +362,7 @@ class Scontrino {
     numero: numero == null ? this.numero : numero(),
     totale: totale == null ? this.totale : totale(),
     pagamento: pagamento == null ? this.pagamento : pagamento(),
+    transazione: transazione == null ? this.transazione : transazione(),
     iva: iva ?? this.iva,
     codiceFiscale: codiceFiscale == null ? this.codiceFiscale : codiceFiscale(),
     codiceLotteria: codiceLotteria == null ? this.codiceLotteria : codiceLotteria(),

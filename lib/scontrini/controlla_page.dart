@@ -863,7 +863,13 @@ class _Altro extends ConsumerWidget {
             onAmbito: (a) => onCambia((b) => b.conAmbito(a)),
           ),
         ),
-        RigaIcona(Icone.datiFiscali, 'Tutti i dati fiscali', dopo: const Icona(Icone.avanti, lato: 18), onTap: onDati),
+        RigaIcona(
+          Icone.datiFiscali,
+          'Tutti i dati fiscali',
+          sotto: bozza.mancaTransazione(avvio) ? 'Manca il codice di transazione: è sulla ricevuta della carta' : null,
+          dopo: const Icona(Icone.avanti, lato: 18),
+          onTap: onDati,
+        ),
       ],
     );
   }

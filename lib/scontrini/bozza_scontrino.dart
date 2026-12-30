@@ -10,6 +10,7 @@ import '../comune/eventi.dart';
 import '../comune/giorno.dart';
 import '../comune/oggi.dart';
 import '../comune/parti.dart';
+import '../garanzie/garanzia.dart' show siConsuma;
 import '../mese/mese.dart';
 import '../spese/avvio.dart';
 import '../spese/dizionario.dart';
@@ -219,6 +220,13 @@ class BozzaScontrino {
     return avvio.abitudini.where((a) => liscia(a.descrizione) == nome).firstOrNull;
   }
 
+  /// Vero se è stato pagato con la carta e i codici della sua ricevuta non ci sono. Di quello che si consuma non si parla: non si
+  /// riporta indietro.
+  bool mancaTransazione(Avvio avvio) =>
+      adesso.transazione == null &&
+      (adesso.pagamento ?? Pagamento.carta) == Pagamento.carta &&
+      !siConsuma.contains(categoria(avvio));
+
   DateTime? get resoEntro {
     final data = this.data, giorni = adesso.giorniReso;
     return data == null || giorni == null || giorni == 0 ? null : piuGiorni(data, giorni);
@@ -315,6 +323,7 @@ class BozzaScontrino {
     'numero': s.numero,
     'totale': s.totale,
     'pagamento': s.pagamento?.name,
+    'transazione': s.transazione,
     'iva': [
       for (final v in s.iva)
         if (v.aliquota.isNotEmpty) v.toJson(),

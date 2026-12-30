@@ -144,6 +144,19 @@ class DatiPage extends ConsumerWidget {
                   if (scelto != null) correggi((s) => s.con(pagamento: () => scelto.$1));
                 },
               ),
+              // In contanti non ce n'è uno; ma se è già scritto si deve poter togliere
+              if (s.transazione != null || s.pagamento != Pagamento.contanti)
+                CampoRiga(
+                  'Codice transazione',
+                  valore: s.transazione ?? '',
+                  vuoto: 'AUT 000000',
+                  stile: Stile.numeri(14),
+                  maiuscole: TextCapitalization.characters,
+                  righe: 3,
+                  lunghezza: 200,
+                  ultimo: true,
+                  onCambiato: (t) => correggi((s) => s.con(transazione: () => _testo(t))),
+                ),
             ],
           ),
           Titoletto(

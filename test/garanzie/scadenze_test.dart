@@ -15,7 +15,7 @@ const telefono = Size(390, 844);
 const tecnomat = {
   'negozio': 'Tecnomat',
   'giorni': 30,
-  'frase': 'Tecnomat dà 30 giorni, con lo scontrino e la confezione completa.',
+  'frase': 'Tecnomat dà 30 giorni, con lo scontrino, il codice di transazione della carta e la confezione completa.',
   'fonte': 'https://www.esempio.it',
   'letto': '2026-12-28',
 };
@@ -54,7 +54,10 @@ void main() {
       expect(find.text('8 febbraio'), findsOneWidget);
       expect(find.text('23 giorni', findRichText: true), findsOneWidget);
       expect(
-        find.text('Se ci hai ripensato: Tecnomat dà 30 giorni, con lo scontrino e la confezione completa.'),
+        find.text(
+          'Se ci hai ripensato: Tecnomat dà 30 giorni, con lo scontrino, il codice di transazione della carta e la '
+          'confezione completa.',
+        ),
         findsOneWidget,
       );
       expect(find.text("Poi c'è la garanzia"), findsOneWidget);

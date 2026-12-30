@@ -87,6 +87,20 @@ void main() {
       await foto(tester, 'spesa/08 scheda $misura');
     });
 
+    inOgniMisura('E2: i codici della ricevuta della carta, ognuno intero e che si legge', (tester, misura) async {
+      const codici = ['AUT 123456', 'STAN 000123', 'OPER 000045'];
+      final f = Fuori()..metti(confermato('tecnomat', {'transazione': codici.join(', ')}));
+      await f.apre(tester, '$qui/cassa');
+      expect(find.text('Codice di transazione'), findsOneWidget);
+      for (final c in codici) {
+        await tester.ensureVisible(find.text(c));
+        final vista = tester.getRect(find.text(c));
+        expect(vista.height, greaterThan(26), reason: 'da un braccio di distanza servono almeno una ventina di pixel');
+        expect(vista.right, lessThanOrEqualTo(tester.view.physicalSize.width / tester.view.devicePixelRatio - 24));
+      }
+      await foto(tester, 'spesa/14 codici della carta $misura');
+    });
+
     inOgniMisura('E2: la matricola con il punto cassa sta su una riga, e si legge ancora', (tester, misura) async {
       const lunga = '25SAT123456 A1B20001';
       final f = Fuori()..metti(confermato('tecnomat', {'matricola': lunga}));
@@ -109,6 +123,7 @@ void main() {
         );
       await f.apre(tester, '$qui/cassa');
       expect(find.text('non letto'), findsOneWidget);
+      expect(find.text('non segnato'), findsOneWidget, reason: 'il codice di transazione');
       expect(find.text('non lette'), findsOneWidget);
       expect(find.text('non letta'), findsNWidgets(2));
       expect(find.text('non dato'), findsOneWidget);
@@ -189,6 +204,24 @@ void main() {
     });
   });
 
+  testWidgets('E2: pagato in contanti, di un codice di transazione non si parla', (tester) async {
+    final s = confermato('tecnomat', {'pagamento': 'contanti'});
+    ((s['spese'] as List<dynamic>).single as Json)['pagamento'] = 'contanti';
+    await apre(tester, s, indirizzo: '$qui/cassa');
+    expect(find.text('0412-0087'), findsOneWidget);
+    expect(find.text('Codice di transazione'), findsNothing);
+  });
+
+  testWidgets('E2: un codice scritto a mano, senza sigla o lungo, sta sulla sua riga', (tester) async {
+    const lungo = '7f3c9a21-55d0-4b1e-9c77-0a1b2c3d4e5f';
+    for (final codice in const ['654321', lungo]) {
+      await tester.pumpWidget(const SizedBox());
+      await apre(tester, confermato('tecnomat', {'transazione': codice}), indirizzo: '$qui/cassa');
+      final vista = tester.getRect(find.text(codice));
+      expect((vista.left, vista.right <= telefono.width - 24), (24, true), reason: codice);
+    }
+  });
+
   testWidgets('E2: «Mostra alla cassa» apre la scheda, con lo schermo che non si spegne finché è aperta', (
     tester,
   ) async {
@@ -216,10 +249,11 @@ void main() {
     ];
 
     testWidgets('E2: la scheda di uno scontrino già visto si apre lo stesso', (tester) async {
-      final f = await apre(tester, confermato());
+      final f = await apre(tester, confermato('tecnomat', {'transazione': 'AUT 123456'}));
       f.server.guasto = (0, '');
       await riapre(tester, f, '$qui/cassa');
       expect(find.text('0412-0087'), findsOneWidget);
+      expect(find.text('AUT 123456'), findsOneWidget);
       expect(find.text('99ABC012345'), findsOneWidget);
       await riapre(tester, f, '$qui/spesa');
       expect(find.text('Il Raspberry non risponde: questi sono gli ultimi dati visti'), findsOneWidget);

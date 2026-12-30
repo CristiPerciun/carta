@@ -327,7 +327,7 @@ Json scontrino(String id, [Json campi = const {}]) => {
     'totale',
     'pagamento',
     'codice_fiscale', //
-    'codice_lotteria', 'progetto', 'categoria', 'ambito', 'giorni_reso', 'reso_entro',
+    'codice_lotteria', 'transazione', 'progetto', 'categoria', 'ambito', 'giorni_reso', 'reso_entro',
   ])
     k: null,
   'detrazione': false,

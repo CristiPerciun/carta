@@ -152,8 +152,8 @@ void main() {
       final corpo = b.corpo(avvio, momento: 1800000000001);
       expect(corpo.keys.toSet(), {
         'nome', 'indirizzo', 'partita_iva', 'matricola', 'data', 'ora', 'numero', 'totale', 'pagamento', 'iva', //
-        'codice_fiscale', 'codice_lotteria', 'progetto', 'categoria', 'ambito', 'detrazione', 'nota', 'giorni_reso',
-        'articoli', 'modificato', 'parti',
+        'transazione', 'codice_fiscale', 'codice_lotteria', 'progetto', 'categoria', 'ambito', 'detrazione', 'nota',
+        'giorni_reso', 'articoli', 'modificato', 'parti',
       });
       expect((corpo['progetto'], corpo['modificato']), ('garage', 1800000000001));
       expect(((corpo['articoli'] as List<dynamic>).first as Json).keys.toSet(), {

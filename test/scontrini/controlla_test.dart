@@ -384,6 +384,7 @@ void main() {
       await scriviIn(tester, 'Matricola', '99abc000001');
       await scriviIn(tester, 'Ora', '9.05');
       await scriviIn(tester, 'Totale', '77,85');
+      await scriviIn(tester, 'Codice transazione', ' AUT 123456 ');
       await scriviIn(tester, 'Imposta', '14,04');
       await scriviIn(tester, 'Codice lotteria', 'ab12cd34');
       await scriviIn(tester, 'Nota', 'per il lavandino');
@@ -404,7 +405,7 @@ void main() {
         {
           for (final k in const [
             'nome', 'indirizzo', 'partita_iva', 'numero', 'matricola', 'ora', 'totale', 'codice_lotteria', 'nota', //
-            'pagamento',
+            'pagamento', 'transazione',
           ])
             k: corpo[k],
         },
@@ -419,11 +420,64 @@ void main() {
           'codice_lotteria': 'AB12CD34',
           'nota': 'per il lavandino',
           'pagamento': 'contanti',
+          'transazione': 'AUT 123456',
         },
       );
       expect(corpo['iva'], [
         {'aliquota': '22', 'imponibile': 6910, 'imposta': 1404},
       ]);
+    });
+
+    group('R19: il codice di transazione', () {
+      const manca = 'Manca il codice di transazione: è sulla ricevuta della carta';
+
+      testWidgets('letto dalla ricevuta parte con la conferma, e si può togliere', (tester) async {
+        final f = await apre(tester, tecnomat('tecnomat', {'transazione': 'AUT 123456, STAN 000123'}));
+        expect(find.text(manca), findsNothing);
+        await tocca(tester, find.text('Tutti i dati fiscali'));
+        expect(find.text('AUT 123456, STAN 000123'), findsOneWidget);
+        await tocca(tester, pulsante('Fatto'));
+        await tocca(tester, pulsante('Conferma lo stesso'));
+        expect(f.server.corpi.last, containsPair('transazione', 'AUT 123456, STAN 000123'));
+
+        await tocca(tester, find.bySemanticsLabel('Correggi'));
+        await tocca(tester, find.text('Tutti i dati fiscali'));
+        await scriviIn(tester, 'Codice transazione', '');
+        await tocca(tester, pulsante('Fatto'));
+        await tocca(tester, pulsante('Conferma lo stesso'));
+        expect(f.server.corpi.last, containsPair('transazione', null));
+      });
+
+      testWidgets('se manca lo dice dove si scrive, e basta scriverlo', (tester) async {
+        await apre(tester, tecnomat());
+        expect(find.text(manca), findsOneWidget);
+        await tocca(tester, find.text(manca));
+        await scriviIn(tester, 'Codice transazione', '654321');
+        await tocca(tester, pulsante('Fatto'));
+        expect(find.text(manca), findsNothing);
+      });
+
+      for (final (perche, campi) in <(String, Json)>[
+        ('in contanti non ce n\'è uno', {'pagamento': 'contanti'}),
+        ('la spesa al supermercato non si riporta indietro', {'categoria': 'alimentari'}),
+      ]) {
+        testWidgets('non lo chiede se $perche', (tester) async {
+          await apre(tester, tecnomat('tecnomat', campi));
+          expect(find.text('Tutti i dati fiscali'), findsOneWidget);
+          expect(find.text(manca), findsNothing);
+        });
+      }
+
+      testWidgets('in contanti la riga non c\'è, a meno che ci sia già scritto qualcosa', (tester) async {
+        await apre(tester, tecnomat('tecnomat', {'pagamento': 'contanti'}), indirizzo: '$qui/dati');
+        expect(find.text('Codice transazione'), findsNothing);
+        await tocca(tester, find.text('Pagato con'));
+        await tocca(tester, find.text('Carta'));
+        await scriviIn(tester, 'Codice transazione', '654321');
+        await tocca(tester, find.text('Pagato con'));
+        await tocca(tester, find.text('Contanti'));
+        expect(find.text('Codice transazione'), findsOneWidget, reason: 'se no non si potrebbe più togliere');
+      });
     });
 
     testWidgets("un'aliquota si aggiunge e si toglie", (tester) async {

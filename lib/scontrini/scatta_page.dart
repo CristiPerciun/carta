@@ -62,7 +62,7 @@ class _ScattaPageState extends ConsumerState<ScattaPage> {
           (s.inArrivo
               ? 'Preparo la foto…'
               : quanti == 1
-              ? 'Si legge tutto? Se è lungo aggiungi un pezzo'
+              ? 'Si legge tutto? Se è lungo, o hai la ricevuta della carta, aggiungi un pezzo'
               : "$quanti pezzi, dall'alto in basso"),
       allarme: s.errore != null,
       azioni: quanti == 0 ? null : Pulsante('Va bene', alto: 56, onTap: _salvo || s.inArrivo ? null : _vaBene),
@@ -122,7 +122,8 @@ class _Inizio extends StatelessWidget {
               (inArrivo
                   ? 'Preparo la foto…'
                   : "Inquadralo tutto, dritto e con una buona luce. Se è lungo fotografalo a pezzi, dall'alto in basso: "
-                        'fino a quattro.'),
+                        'fino a quattro. Se hai pagato con la carta, come ultimo pezzo fotografa la ricevuta della carta: '
+                        'per un reso certi negozi vogliono anche quella.'),
           style: Stile.testo(14, colore: errore == null ? Sistem.medio : Sistem.forte),
         ),
       ),

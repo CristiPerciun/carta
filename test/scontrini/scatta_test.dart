@@ -34,6 +34,7 @@ void main() {
       final f = Fuori();
       await f.apre(tester, '/scatta');
       expect(find.text('Scegli un file'), findsOneWidget);
+      expect(find.textContaining('la ricevuta della carta', findRichText: true), findsOneWidget);
       await foto(tester, 'scatta/01 senza foto $misura');
       f.scelte.add(const ErroreFile('Questo PDF pesa 14 MB, e se ne possono mandare al massimo 10.'));
       await tocca(tester, find.text('Scegli un file'));
@@ -46,7 +47,7 @@ void main() {
       await f.apre(tester, '/scatta');
       await tocca(tester, find.widgetWithText(Tessera, 'Scatta'));
       await conLeFoto(tester);
-      expect(find.text('Si legge tutto? Se è lungo aggiungi un pezzo'), findsOneWidget);
+      expect(find.text('Si legge tutto? Se è lungo, o hai la ricevuta della carta, aggiungi un pezzo'), findsOneWidget);
       await foto(tester, 'scatta/03 una foto $misura');
       for (var i = 0; i < 3; i++) {
         await tocca(tester, pulsante('Aggiungi un pezzo'));
