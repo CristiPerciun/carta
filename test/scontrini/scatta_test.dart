@@ -186,7 +186,9 @@ void main() {
     final c = await apri(
       tester,
       inoltre: [
-        prendiFileProvider.overrideWithValue(({bool fotocamera = false, int massimo = pesoMassimo}) => arriva.future),
+        prendiFileProvider.overrideWithValue(
+          ({bool fotocamera = false, int massimo = pesoMassimo, bool scontrino = false}) => arriva.future,
+        ),
       ],
     );
     await tocca(tester, find.text('Scatta'));

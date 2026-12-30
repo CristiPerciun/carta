@@ -170,7 +170,11 @@ void main() {
       aperture = [];
       foto = null;
     });
-    final scelta = prendiFileProvider.overrideWithValue(({bool fotocamera = false, int massimo = pesoMassimo}) async {
+    final scelta = prendiFileProvider.overrideWithValue(({
+      bool fotocamera = false,
+      int massimo = pesoMassimo,
+      bool scontrino = false,
+    }) async {
       aperture.add(fotocamera);
       return foto;
     });

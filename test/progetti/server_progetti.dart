@@ -319,7 +319,11 @@ class AppVera {
       expect(tipo, nome.endsWith('.pdf') ? 'application/pdf' : 'application/zip');
       condivisi.add((nome, utf8.decode(byte)));
     }),
-    prendiFileProvider.overrideWithValue(({bool fotocamera = false, int massimo = pesoMassimo}) {
+    prendiFileProvider.overrideWithValue(({
+      bool fotocamera = false,
+      int massimo = pesoMassimo,
+      bool scontrino = false,
+    }) {
       scelte.add(fotocamera);
       this.massimo = massimo;
       return scelta?.call() ?? Future.value();

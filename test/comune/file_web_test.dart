@@ -8,9 +8,11 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' show Offset;
 
 import 'package:carta/comune/file.dart';
 import 'package:carta/comune/file_web.dart';
+import 'package:carta/comune/ritaglio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -39,6 +41,41 @@ Future<Uint8List> disegna(int largo, int alto, {String tipo = 'image/jpeg', bool
   }
   final fatta = Completer<web.Blob>();
   tela.toBlob(((web.Blob b) => fatta.complete(b)).toJS, tipo, .92.toJS);
+  final byte = (await (await fatta.future).arrayBuffer().toDart).toDart.asUint8List();
+  tela
+    ..width = 0
+    ..height = 0;
+  return byte;
+}
+
+const giallo = '#d0a010';
+
+/// Uno scontrino lungo il doppio di quanto è largo, storto di 7 gradi su un tavolo scuro. Vicino a ogni angolo ha un segno colorato.
+Future<Uint8List> scontrinoSulTavolo(int largo, int alto) async {
+  final tela = web.HTMLCanvasElement()
+    ..width = largo
+    ..height = alto;
+  final penna = tela.getContext('2d')! as web.CanvasRenderingContext2D, k = alto / 3024;
+  void riempi(String colore, double x, double y, double w, double h) => penna
+    ..fillStyle = colore.toJS
+    ..fillRect(x, y, w, h);
+  riempi('#3b2a20', 0, 0, largo.toDouble(), alto.toDouble());
+  penna
+    ..translate(largo / 2, alto / 2)
+    ..rotate(7 * pi / 180)
+    ..scale(k, k);
+  riempi('#f6f4ee', -620, -1240, 1240, 2480);
+  final caso = Random(3);
+  for (var y = -1000.0; y < 1000; y += 62) {
+    for (var x = -540.0; x < 500; x += 40) {
+      if (caso.nextInt(4) > 0) riempi('#2b2826', x, y, 26, 30);
+    }
+  }
+  for (final (colore, x, y) in [(rosso, -610, -1230), (verde, 390, -1230), (blu, 390, 1030), (giallo, -610, 1030)]) {
+    riempi(colore, x.toDouble(), y.toDouble(), 220, 200);
+  }
+  final fatta = Completer<web.Blob>();
+  tela.toBlob(((web.Blob b) => fatta.complete(b)).toJS, 'image/jpeg', .92.toJS);
   final byte = (await (await fatta.future).arrayBuffer().toDart).toDart.asUint8List();
   tela
     ..width = 0
@@ -105,7 +142,7 @@ Future<(int, int, List<String>)> guarda(Uint8List jpeg) async {
     int lontano(String c) =>
         [for (var i = 0; i < 3; i++) (int.parse(c.substring(1 + i * 2, 3 + i * 2), radix: 16) - p[i]).abs()]
             .reduce((a, b) => a + b);
-    return [rosso, verde, blu, bianco].reduce((a, b) => lontano(a) <= lontano(b) ? a : b);
+    return [rosso, verde, blu, bianco, giallo].reduce((a, b) => lontano(a) <= lontano(b) ? a : b);
   }
 
   final (x, y) = (largo ~/ 12, alto ~/ 12);
@@ -190,6 +227,48 @@ void main() {
       }
       expect(web.document.querySelectorAll('canvas, input[type=file]').length, 0);
     }, timeout: const Timeout(Duration(minutes: 2)));
+  });
+
+  group('R20: di uno scontrino resta solo lui', () {
+    test('storto su un tavolo, in una foto da 12 megapixel girata: dritto, intero, e dall\'originale', () async {
+      final originale = conDati(await scontrinoSulTavolo(4032, 3024), giro: 1);
+      final (pronta, ferma) = await fermandoPoco(
+        () => prepara(file(originale, 'IMG_1.jpeg', 'image/jpeg'), scontrino: true),
+      );
+      final taglio = pronta.taglio!;
+      final (largo, alto, segni) = await guarda(pronta.byte);
+      expect(taglio.esito, EsitoTaglio.bene);
+      // Ogni segno sta nel suo angolo, girando come un orologio: niente è rimasto fuori, e niente è storto
+      expect(segni, [rosso, verde, blu, giallo]);
+      expect(alto / largo, closeTo(2, .06), reason: 'lungo il doppio di quanto è largo');
+      expect(alto, greaterThan(2300), reason: 'dalla foto rimpicciolita sarebbero 1500 punti');
+      expect(contiene(pronta.byte, 'Exif'), isFalse);
+      // ignore: avoid_print
+      print('scontrino $largo×$alto, ${pronta.byte.length} byte; la pagina è rimasta ferma $ferma ms');
+      expect(ferma, lessThan(900));
+
+      final (_, interaAlta, _) = await guarda(taglio.intera);
+      expect((interaAlta, taglio.forma), (1050, closeTo(4 / 3, .001)));
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('si taglia di nuovo dove si dice, e tutta la foto è tutta la foto', () async {
+      final originale = await scontrinoSulTavolo(4032, 3024);
+      final pronta = await prepara(file(originale, 'a.jpg', 'image/jpeg'), scontrino: true);
+      final meta = await pronta.taglio!.rifai(const Angoli([Offset(.5, 0), Offset(1, 0), Offset(1, 1), Offset(.5, 1)]));
+      final (largo, alto, _) = await guarda(meta.byte);
+      expect((largo, alto), (1717, 2576));
+      expect((meta.taglio!.esito, meta.taglio!.angoli.punti.first), (EsitoTaglio.aMano, const Offset(.5, 0)));
+      final (tutta, _, _) = await guarda((await meta.taglio!.rifai(Angoli.interi)).byte);
+      expect(tutta, 2576);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('se non c\'è uno scontrino la foto resta intera, e i documenti non si tagliano', () async {
+      final senza = await prepara(file(await disegna(1200, 900), 'a.jpg', 'image/jpeg'), scontrino: true);
+      expect((senza.taglio!.esito, senza.taglio!.angoli), (EsitoTaglio.intera, Angoli.interi));
+      final (largo, alto, _) = await guarda(senza.byte);
+      expect((largo, alto), (1200, 900));
+      expect((await prepara(file(await scontrinoSulTavolo(1200, 900), 'a.jpg', 'image/jpeg'))).taglio, isNull);
+    });
   });
 
   group('R4: quello che non va si dice subito', () {
