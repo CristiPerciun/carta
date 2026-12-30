@@ -32,6 +32,7 @@ import 'scontrini/scatta_page.dart';
 import 'scontrini/scatto.dart';
 import 'scontrini/scheda_page.dart';
 import 'scontrini/spesa_page.dart';
+import 'scontrini/taglio_page.dart';
 import 'spese/cornice.dart';
 import 'spese/correggi_page.dart';
 import 'spese/documento_page.dart';
@@ -255,6 +256,11 @@ final _pagine = [
     pageBuilder: (context, state) => _sale(context, state, const ScattaPage()),
     onExit: (context, state) => lasciaScatto(context),
   ),
+  GoRoute(
+    path: '/scatta/taglio',
+    pageBuilder: (context, state) => _sale(context, state, const TaglioPage()),
+    onExit: _senzaTraccia,
+  ),
   _scontrino('', (id, _) => ControllaPage(id: id), lascia: lasciaControlla),
   _scontrino('/dati', (id, _) => DatiPage(id: id)),
   _scontrino(
@@ -272,16 +278,14 @@ final _pagine = [
     pageBuilder: (context, state) =>
         _sale(context, state, DocumentoPage.scontrino(state.pathParameters['id']!, state.pathParameters['file']!)),
   ),
-  GoRoute(
-    path: '/accesso',
-    pageBuilder: (context, state) => _ferma(state, const AccessoPage()),
-    // Nella storia del browser lascia il posto alla pagina dopo: una volta entrati, con «indietro» non si torna qui
-    onExit: (context, state) {
-      Router.neglect(context, () {});
-      return true;
-    },
-  ),
+  GoRoute(path: '/accesso', pageBuilder: (context, state) => _ferma(state, const AccessoPage()), onExit: _senzaTraccia),
 ];
+
+/// Nella storia del browser lascia il posto alla pagina dopo: una volta chiusa, con «indietro» non si torna qui.
+bool _senzaTraccia(BuildContext context, GoRouterState state) {
+  Router.neglect(context, () {});
+  return true;
+}
 
 /// La stessa pagina per tutti gli anni: toccandone uno cambiano le cifre, e le barre passano da un colore all'altro.
 Page<void> _annoPage(BuildContext context, GoRouterState state) => NoTransitionPage(

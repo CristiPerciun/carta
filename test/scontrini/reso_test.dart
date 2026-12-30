@@ -144,6 +144,8 @@ void main() {
       await f.apre(tester, '$qui/foto');
       await conLeFoto(tester);
       expect(find.text('1 di 2'), findsOneWidget);
+      final crocetta = tester.getRect(find.bySemanticsLabel('Chiudi'));
+      expect(tester.getRect(find.byType(Image)).overlaps(crocetta), isFalse, reason: 'dello scontrino si vede tutto');
       await foto(tester, 'spesa/10 foto $misura');
       await tocca(tester, find.bySemanticsLabel('Pezzo dopo'));
       await conLeFoto(tester);

@@ -1,5 +1,6 @@
 // L'app intera sopra un server finto con i suoi scontrini, per le prove delle pagine. Con CARTA_FOTO=cartella lasciano lì
 // una foto di quello che hanno visto.
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -9,6 +10,7 @@ import 'package:carta/comune/giorno.dart';
 import 'package:carta/comune/file.dart';
 import 'package:carta/comune/condividi.dart';
 import 'package:carta/comune/rete.dart';
+import 'package:carta/comune/ritaglio.dart';
 import 'package:carta/mese/mese.dart';
 import 'package:carta/scontrini/schermo.dart';
 import 'package:flutter/material.dart';
@@ -74,7 +76,9 @@ class Fuori {
         aperte.add(fotocamera ? 'fotocamera' : 'file');
         final scelta = scelte.isEmpty ? null : scelte.removeAt(0);
         if (scelta is ErroreFile) throw scelta;
-        return scelta as FileScelto?;
+        final file = scelta as FileScelto?;
+        // Come quella vera: si taglia solo se si dice che è uno scontrino
+        return file == null || scontrino ? file : FileScelto(byte: file.byte, nome: file.nome, tipo: file.tipo);
       }),
     ],
   );
@@ -128,15 +132,61 @@ Json spesaDi(String scontrino, {String? id, int importo = 8430, String? progetto
   'modificata': 1800000000000,
 };
 
-/// Uno scontrino disegnato: carta chiara, scritte nere. La prepara [preparaFoto], una volta sola.
-late final Uint8List fotoFinta;
+/// Uno scontrino disegnato, già tagliato: carta chiara, scritte nere. E la foto da cui viene: storto, su un tavolo di legno.
+/// Le prepara [preparaFoto], una volta sola.
+late final Uint8List fotoFinta, fotoIntera;
+
+/// Dove sta lo scontrino nella foto intera.
+final angoliVeri = Angoli([
+  for (final (x, y) in const [(-1, -1), (1, -1), (1, 1), (-1, 1)]) _nellaFoto(x * _largo / 2, y * _alto / 2),
+]);
+
+/// Un punto dello scontrino, contando dal suo centro.
+Offset _nellaFoto(double x, double y) => Offset(
+  .5 + (x * cos(_storto) - y * sin(_storto)) * _scala / _fotoLarga,
+  .5 + (x * sin(_storto) + y * cos(_storto)) * _scala / _fotoAlta,
+);
+
+const _largo = 420.0, _alto = 912.0, _fotoLarga = 900.0, _fotoAlta = 1200.0, _scala = 1.02, _storto = 5 * pi / 180;
 
 Future<void> preparaFoto() async {
-  const largo = 480.0, alto = 960.0;
+  final scontrino = _scontrino();
+  fotoFinta = await _png(scontrino, _largo, _alto);
+  final disegno = ui.PictureRecorder(), tela = Canvas(disegno)..drawColor(const Color(0xFF7A573A), BlendMode.src);
+  for (var y = 0.0; y < _fotoAlta; y += 9) {
+    tela.drawLine(
+      Offset(0, y),
+      Offset(_fotoLarga, y + 14 * sin(y)),
+      Paint()
+        ..color = Color.fromRGBO(50, 30, 16, .12 + .1 * sin(y * 7))
+        ..strokeWidth = 5,
+    );
+  }
+  tela
+    ..translate(_fotoLarga / 2, _fotoAlta / 2)
+    ..rotate(_storto)
+    ..scale(_scala)
+    ..translate(-_largo / 2, -_alto / 2)
+    ..drawRect(
+      const Rect.fromLTWH(6, 8, _largo, _alto),
+      Paint()
+        ..color = const Color(0x66000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    )
+    ..drawPicture(scontrino);
+  fotoIntera = await _png(disegno.endRecording(), _fotoLarga, _fotoAlta);
+}
+
+Future<Uint8List> _png(ui.Picture disegno, double largo, double alto) async {
+  final immagine = await disegno.toImage(largo.round(), alto.round());
+  return (await immagine.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+}
+
+ui.Picture _scontrino() {
   final disegno = ui.PictureRecorder();
-  final tela = Canvas(disegno)..drawColor(const Color(0xFF6E655A), BlendMode.src);
-  tela.drawRect(const Rect.fromLTWH(30, 24, largo - 60, alto - 48), Paint()..color = const Color(0xFFF3F0E8));
-  var y = 60.0;
+  final tela = Canvas(disegno)
+    ..drawRect(const Rect.fromLTWH(0, 0, _largo, _alto), Paint()..color = const Color(0xFFF3F0E8));
+  var y = 36.0;
   void scrivi(String testo, {double misura = 17, TextAlign dove = TextAlign.left, bool forte = false}) {
     final p = TextPainter(
       text: TextSpan(
@@ -150,8 +200,8 @@ Future<void> preparaFoto() async {
       ),
       textAlign: dove,
       textDirection: TextDirection.ltr,
-    )..layout(minWidth: largo - 100, maxWidth: largo - 100);
-    p.paint(tela, Offset(50, y));
+    )..layout(minWidth: _largo - 40, maxWidth: _largo - 40);
+    p.paint(tela, Offset(20, y));
     y += p.height + 6;
   }
 
@@ -186,15 +236,35 @@ Future<void> preparaFoto() async {
   for (var i = 0; i < 9; i++) {
     for (var j = 0; j < 9; j++) {
       if ((i * 7 + j * 3 + i * j) % 3 == 0) {
-        tela.drawRect(Rect.fromLTWH(204 + i * 8, y + j * 8, 8, 8), Paint()..color = const Color(0xFF26231F));
+        tela.drawRect(Rect.fromLTWH(174 + i * 8, y + j * 8, 8, 8), Paint()..color = const Color(0xFF26231F));
       }
     }
   }
-  final immagine = await disegno.endRecording().toImage(largo.round(), alto.round());
-  fotoFinta = (await immagine.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+  return disegno.endRecording();
 }
 
-FileScelto fotoScelta([String nome = 'image.jpg']) => FileScelto(byte: fotoFinta, nome: nome, tipo: 'image/jpeg');
+/// Uno scontrino appena fotografato, tagliato bene.
+FileScelto fotoScelta([String nome = 'image.jpg']) => fotoTagliata(EsitoTaglio.bene, nome: nome);
+
+/// Lo stesso, dicendo com'è andata a tagliarlo. [rifai]: che cosa succede a tagliarlo altrove; se manca, ci si riesce.
+FileScelto fotoTagliata(
+  EsitoTaglio esito, {
+  Angoli? angoli,
+  String nome = 'image.jpg',
+  Future<FileScelto> Function(Angoli angoli)? rifai,
+}) => FileScelto(
+  byte: esito == EsitoTaglio.intera ? fotoIntera : fotoFinta,
+  nome: nome,
+  tipo: 'image/jpeg',
+  taglio: Taglio(
+    esito: esito,
+    angoli: angoli ?? (esito == EsitoTaglio.intera ? Angoli.interi : angoliVeri),
+    intera: fotoIntera,
+    forma: _fotoLarga / _fotoAlta,
+    rifai: rifai ?? (nuovi) async => fotoTagliata(EsitoTaglio.aMano, angoli: nuovi, nome: nome),
+  ),
+);
+
 FileScelto pdfScelto([String nome = 'fattura 12.pdf']) =>
     FileScelto(byte: Uint8List.fromList([37, 80, 68, 70]), nome: nome, tipo: 'application/pdf');
 

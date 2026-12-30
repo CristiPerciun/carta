@@ -54,17 +54,12 @@ class _ScattaPageState extends ConsumerState<ScattaPage> {
     final adesso = ref.watch(scattoProvider), s = _salvato ?? adesso;
     final avvio = ref.watch(avvioProvider).value;
     final quanti = s.pezzi.length;
+    final (frase, daGuardare) = _comeVa(s.pezzi);
     return Cornice(
       titolo: 'Scontrino',
       onSalva: _vaBene,
-      messaggio:
-          s.errore ??
-          (s.inArrivo
-              ? 'Preparo la foto…'
-              : quanti == 1
-              ? 'Si legge tutto? Se è lungo, o hai la ricevuta della carta, aggiungi un pezzo'
-              : "$quanti pezzi, dall'alto in basso"),
-      allarme: s.errore != null,
+      messaggio: s.errore ?? (s.inArrivo ? 'Preparo la foto…' : frase),
+      allarme: s.errore != null || daGuardare && !s.inArrivo,
       azioni: quanti == 0 ? null : Pulsante('Va bene', alto: 56, onTap: _salvo || s.inArrivo ? null : _vaBene),
       corpo: quanti == 0
           ? _Inizio(
@@ -76,19 +71,14 @@ class _ScattaPageState extends ConsumerState<ScattaPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _InGrande(s.pezzi[s.scelto].file, quale: s.scelto + 1, quanti: quanti),
-                if (quanti > 1) ...[const SizedBox(height: 8), _Pezzi(s, onScelto: _scatto.guarda)],
-                const SizedBox(height: 8),
+                _sottoLaFoto(s),
+                if (quanti > 1) ...[_Pezzi(s, onScelto: _scatto.guarda), const SizedBox(height: 8)],
                 DuePulsanti(
                   Pulsante('Rifai', primario: false, onTap: _salvo ? null : () => _rifai(s)),
                   quanti < pezziMassimi
                       ? Pulsante('Aggiungi un pezzo', primario: false, onTap: _salvo ? null : () => _aggiungi(s))
                       : Pulsante('Togli questo', primario: false, onTap: _salvo ? null : () => _scatto.togli(s.scelto)),
                 ),
-                if (quanti > 1 && quanti < pezziMassimi)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Collegamento('Togli il pezzo ${s.scelto + 1}', onTap: () => _scatto.togli(s.scelto)),
-                  ),
                 if (avvio != null) ...[
                   const Titoletto('Progetto', sopra: 14),
                   SceltaProgetto(scelto: s.progetto, onScelto: _scatto.scegliProgetto),
@@ -98,9 +88,63 @@ class _ScattaPageState extends ConsumerState<ScattaPage> {
     );
   }
 
+  /// Quello che si può fare al pezzo che si guarda. Un PDF non si taglia.
+  Widget _sottoLaFoto(Scatto s) {
+    final quanti = s.pezzi.length, siTaglia = s.pezzi[s.scelto].file.taglio != null;
+    final siToglie = quanti > 1 && quanti < pezziMassimi;
+    // Con più pezzi lo stesso posto c'è sempre: guardandone un altro la fila qui sotto non si sposta
+    if (!siTaglia && !siToglie) return SizedBox(height: quanti > 1 ? 44 : 8);
+    return Wrap(
+      alignment: siTaglia ? WrapAlignment.spaceBetween : WrapAlignment.end,
+      children: [
+        if (siTaglia)
+          Collegamento('Sistema il taglio', onTap: _salvo || s.inArrivo ? null : () => context.push('/scatta/taglio')),
+        if (siToglie) Collegamento('Togli il pezzo ${s.scelto + 1}', onTap: () => _scatto.togli(s.scelto)),
+      ],
+    );
+  }
+
   /// Dalla stessa parte da cui era arrivato: la fotocamera, o la scelta dei file.
   void _rifai(Scatto s) => _scatto.prendi(fotocamera: s.pezzi[s.scelto].fotocamera, alPosto: s.scelto);
   void _aggiungi(Scatto s) => _scatto.prendi(fotocamera: s.pezzi.last.fotocamera);
+}
+
+/// La frase sotto la foto, e se dice di guardare un taglio. È un avviso: si può andare avanti lo stesso.
+(String, bool) _comeVa(List<Pezzo> pezzi) {
+  if (pezzi.length > 1) {
+    final quali = [
+      for (final (i, p) in pezzi.indexed)
+        if (_daGuardare(p.file.taglio, primo: i == 0, ultimo: i == pezzi.length - 1)) '${i + 1}',
+    ];
+    final controlla = switch (quali) {
+      [] => '',
+      [final uno] => '. Controlla il taglio del pezzo $uno',
+      [...final primi, final ultimo] => '. Controlla il taglio dei pezzi ${primi.join(', ')} e $ultimo',
+    };
+    return ("${pezzi.length} pezzi, dall'alto in basso$controlla", quali.isNotEmpty);
+  }
+  return switch (pezzi.firstOrNull?.file.taglio?.esito) {
+    EsitoTaglio.forse => ('Il taglio può essere sbagliato: controlla che ci sia tutto', true),
+    EsitoTaglio.alBordo => ('Lo scontrino arriva al bordo della foto: può mancarne un pezzo', true),
+    EsitoTaglio.intera => ('Non trovo i bordi dello scontrino: la foto resta intera', true),
+    EsitoTaglio.bene || EsitoTaglio.aMano || null => ('Si legge tutto? Se è lungo, aggiungi un pezzo', false),
+  };
+}
+
+/// Se il taglio di uno di tanti pezzi va guardato. Che arrivi al bordo della foto dalla parte dove lo scontrino continua in un
+/// altro è normale; da un'altra parte no, lì può mancare qualcosa.
+bool _daGuardare(Taglio? taglio, {required bool primo, required bool ultimo}) {
+  if (taglio == null) return false;
+  final [a, b, c, d] = taglio.angoli.punti;
+  return switch (taglio.esito) {
+    EsitoTaglio.bene || EsitoTaglio.aMano => false,
+    EsitoTaglio.forse || EsitoTaglio.intera => true,
+    EsitoTaglio.alBordo =>
+      primo && max(a.dy, b.dy) < .01 ||
+          ultimo && min(c.dy, d.dy) > .99 ||
+          max(a.dx, d.dx) < .01 ||
+          min(b.dx, c.dx) > .99,
+  };
 }
 
 /// Senza ancora una foto: come farla bene, e le due strade.

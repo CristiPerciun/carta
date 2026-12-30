@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:carta/comune/file.dart';
 import 'package:carta/comune/parti.dart';
+import 'package:carta/comune/ritaglio.dart';
 import 'package:carta/mese/mese_page.dart';
 import 'package:carta/mese/riquadri.dart';
 import 'package:carta/scontrini/coda_foto.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'attrezzi_scontrini.dart';
 
 const telefono = Size(390, 844);
+const tuttoBene = 'Si legge tutto? Se è lungo, aggiungi un pezzo';
 
 Finder pulsante(String scritta) => find.widgetWithText(Pulsante, scritta);
 
@@ -47,7 +49,7 @@ void main() {
       await f.apre(tester, '/scatta');
       await tocca(tester, find.widgetWithText(Tessera, 'Scatta'));
       await conLeFoto(tester);
-      expect(find.text('Si legge tutto? Se è lungo, o hai la ricevuta della carta, aggiungi un pezzo'), findsOneWidget);
+      expect(find.text(tuttoBene), findsOneWidget);
       await foto(tester, 'scatta/03 una foto $misura');
       for (var i = 0; i < 3; i++) {
         await tocca(tester, pulsante('Aggiungi un pezzo'));
@@ -56,9 +58,91 @@ void main() {
       expect(find.text("4 pezzi, dall'alto in basso"), findsOneWidget);
       expect(pulsante('Aggiungi un pezzo'), findsNothing);
       await foto(tester, 'scatta/04 quattro pezzi $misura');
-      await tocca(tester, find.bySemanticsLabel('Pezzo 3'));
+      final terzo = find.bySemanticsLabel('Pezzo 3');
+      await tester.ensureVisible(terzo);
+      await tester.pumpAndSettle();
+      final dovera = tester.getRect(terzo);
+      await tocca(tester, terzo);
       expect(find.text('fattura 12.pdf'), findsOneWidget);
+      expect(tester.getRect(terzo), dovera, reason: 'la fila non scappa da sotto il dito');
       await foto(tester, 'scatta/05 un pdf $misura');
+    });
+
+    inOgniMisura('R20: un taglio da guardare, e poi quello di uno tra tanti', (tester, misura) async {
+      final f = Fuori()
+        ..scelte.addAll([
+          for (final e in const [EsitoTaglio.forse, EsitoTaglio.alBordo, EsitoTaglio.intera]) fotoTagliata(e),
+        ]);
+      await f.apre(tester, '/scatta');
+      await tocca(tester, find.widgetWithText(Tessera, 'Scatta'));
+      await conLeFoto(tester);
+      expect(find.text('Sistema il taglio').hitTestable(), findsOneWidget, reason: 'si vede senza scorrere');
+      await foto(tester, 'scatta/08 da guardare $misura');
+      await tocca(tester, pulsante('Aggiungi un pezzo'));
+      await tocca(tester, pulsante('Aggiungi un pezzo'));
+      await conLeFoto(tester);
+      await foto(tester, 'scatta/09 tra tanti $misura');
+    });
+  });
+
+  group('R20: sotto la foto si legge com\'è andata a tagliarla:', () {
+    for (final (esito, frase) in const [
+      (EsitoTaglio.bene, tuttoBene),
+      (EsitoTaglio.aMano, tuttoBene),
+      (EsitoTaglio.forse, 'Il taglio può essere sbagliato: controlla che ci sia tutto'),
+      (EsitoTaglio.alBordo, 'Lo scontrino arriva al bordo della foto: può mancarne un pezzo'),
+      (EsitoTaglio.intera, 'Non trovo i bordi dello scontrino: la foto resta intera'),
+    ]) {
+      testWidgets('${esito.name}, e si può salvare lo stesso', (tester) async {
+        final (f, _) = await scatta(tester, fotoTagliata(esito));
+        expect(find.text(frase), findsOneWidget);
+        expect(find.text('Sistema il taglio'), findsOneWidget);
+        await tocca(tester, pulsante('Va bene'));
+        await assesta(tester);
+        expect(find.byType(MesePage), findsOneWidget);
+        expect(f.server.scontrini, hasLength(1));
+      });
+    }
+
+    testWidgets('di tanti pezzi si dice quale; dove uno continua in un altro il bordo è normale', (tester) async {
+      Angoli mossi(Map<int, Offset> quali) => quali.entries.fold(angoliVeri, (angoli, m) => angoli.con(m.key, m.value));
+      FileScelto alBordo(Map<int, Offset> quali) => fotoTagliata(EsitoTaglio.alBordo, angoli: mossi(quali));
+      const sopra = {0: Offset(.3, 0), 1: Offset(.8, -.03)}, sotto = {2: Offset(.7, 1), 3: Offset(.2, 1.04)};
+      const aDestra = {1: Offset(1, .1), 2: Offset(1.02, .9)};
+
+      final (f, _) = await scatta(tester, alBordo(sotto));
+      expect(find.textContaining('può mancarne un pezzo'), findsOneWidget);
+      Future<void> aggiungi(FileScelto foto) async {
+        f.scelte.add(foto);
+        await tocca(tester, pulsante('Aggiungi un pezzo'));
+      }
+
+      await aggiungi(alBordo({...sopra, ...sotto}));
+      expect(find.text("2 pezzi, dall'alto in basso. Controlla il taglio del pezzo 2"), findsOneWidget);
+      await aggiungi(alBordo(sopra));
+      expect(find.text("3 pezzi, dall'alto in basso"), findsOneWidget, reason: 'il secondo continua nel terzo');
+      await aggiungi(alBordo({...sopra, ...aDestra}));
+      expect(find.text("4 pezzi, dall'alto in basso. Controlla il taglio del pezzo 4"), findsOneWidget);
+      await tocca(tester, find.bySemanticsLabel('Pezzo 1'));
+      f.scelte.add(fotoTagliata(EsitoTaglio.intera));
+      await tocca(tester, pulsante('Rifai'));
+      expect(find.text("4 pezzi, dall'alto in basso. Controlla il taglio dei pezzi 1 e 4"), findsOneWidget);
+      await tocca(tester, find.bySemanticsLabel('Pezzo 2'));
+      f.scelte.add(fotoTagliata(EsitoTaglio.forse));
+      await tocca(tester, pulsante('Rifai'));
+      expect(find.text("4 pezzi, dall'alto in basso. Controlla il taglio dei pezzi 1, 2 e 4"), findsOneWidget);
+    });
+
+    testWidgets('un PDF non si taglia', (tester) async {
+      final (f, _) = await scatta(tester, pdfScelto());
+      expect(find.text(tuttoBene), findsOneWidget);
+      expect(find.text('Sistema il taglio'), findsNothing);
+      f.scelte.add(fotoScelta());
+      await tocca(tester, pulsante('Aggiungi un pezzo'));
+      expect(find.text("2 pezzi, dall'alto in basso"), findsOneWidget);
+      expect(find.text('Sistema il taglio'), findsOneWidget);
+      await tocca(tester, find.bySemanticsLabel('Pezzo 1'));
+      expect(find.text('Sistema il taglio'), findsNothing);
     });
   });
 

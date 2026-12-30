@@ -8,6 +8,7 @@ import '../accesso/sessione.dart';
 import '../comune/eventi.dart';
 import '../comune/file.dart';
 import '../comune/parti.dart';
+import '../comune/ritaglio.dart';
 import '../spese/spesa.dart';
 import 'coda_foto.dart';
 
@@ -39,7 +40,7 @@ class Scatto {
   /// L'id di uno scontrino illeggibile che si sta rifacendo.
   final String? alPostoDi;
 
-  /// Vero mentre la fotocamera è aperta o la foto si sta preparando.
+  /// Vero mentre la fotocamera è aperta, o una foto si sta preparando o tagliando.
   final bool inArrivo;
 
   /// Perché l'ultima cosa chiesta non è riuscita.
@@ -72,6 +73,9 @@ class ScattoNotifier extends Notifier<Scatto> {
   /// Cambia quando si ricomincia: la foto di uno scatto già lasciato non deve comparire in quello dopo.
   Object _giro = Object();
 
+  /// Quante cose si aspettano: chi tocca «Rifai» mentre una foto si taglia ne aspetta due.
+  int _attese = 0;
+
   /// Con foto non ancora al sicuro, o mentre si aspetta la fotocamera, una versione nuova dell'app non ricarica la pagina.
   void _metti(Scatto nuovo) {
     state = nuovo;
@@ -81,14 +85,52 @@ class ScattoNotifier extends Notifier<Scatto> {
   /// Da un tocco: apre la fotocamera. Se c'erano foto non salvate si ritrovano quelle.
   void comincia({String? progetto, String? alPostoDi}) {
     if (state.pezzi.isNotEmpty) return;
-    _giro = Object();
-    _metti(Scatto(id: nuovoId(), progetto: progetto, alPostoDi: alPostoDi));
+    _ricomincia(Scatto(id: nuovoId(), progetto: progetto, alPostoDi: alPostoDi));
     prendi(fotocamera: true);
   }
 
+  void _ricomincia(Scatto nuovo) {
+    _giro = Object();
+    _attese = 0;
+    _metti(nuovo);
+  }
+
   /// Aggiunge un pezzo, o prende il posto di [alPosto]. Da chiamare dentro un tocco: la fotocamera si apre subito.
-  Future<void> prendi({required bool fotocamera, int? alPosto}) async {
-    final giro = _giro, arriva = ref.read(prendiFileProvider)(fotocamera: fotocamera);
+  Future<void> prendi({required bool fotocamera, int? alPosto}) => _aspetta(
+    ref.read(prendiFileProvider)(fotocamera: fotocamera, scontrino: true),
+    seNo: 'Non riesco a prendere la foto. Riprova.',
+    (file) {
+      final pezzo = (file: file, fotocamera: fotocamera), pezzi = [...state.pezzi];
+      final posto = alPosto != null && alPosto < pezzi.length ? alPosto : pezzi.length;
+      posto < pezzi.length ? pezzi[posto] = pezzo : pezzi.add(pezzo);
+      _metti(state.con(pezzi: pezzi, scelto: posto));
+    },
+  );
+
+  /// Taglia in altri [angoli] il pezzo [quale]. Finché non è pronto, e anche se non ci si riesce, resta quello di prima.
+  Future<void> ritaglia(int quale, Angoli angoli) async {
+    final prima = state.pezzi[quale], taglio = prima.file.taglio;
+    if (taglio == null) return;
+    // Se intanto l'ha tolto, o rifatto, questo non serve più a nessuno
+    int dove() => state.pezzi.indexOf(prima);
+    await _aspetta(
+      taglio.rifai(angoli),
+      seNo: 'Non riesco a tagliare la foto. Riprova.',
+      serve: () => dove() >= 0,
+      (file) => _metti(state.con(pezzi: [...state.pezzi]..[dove()] = (file: file, fotocamera: prima.fotocamera))),
+    );
+  }
+
+  /// Quando [arriva] un file lo dà a [fai], e intanto vale [Scatto.inArrivo]. Se non riesce si legge perché, o [seNo] se
+  /// nessuno l'aveva previsto. Quello che non [serve] più, o arriva quando si è già ricominciato, si butta.
+  Future<void> _aspetta(
+    Future<FileScelto?> arriva,
+    void Function(FileScelto file) fai, {
+    required String seNo,
+    bool Function()? serve,
+  }) async {
+    final giro = _giro;
+    _attese++;
     _metti(state.con(inArrivo: true, errore: () => null));
     FileScelto? file;
     String? errore;
@@ -97,14 +139,12 @@ class ScattoNotifier extends Notifier<Scatto> {
     } on ErroreFile catch (e) {
       errore = e.messaggio;
     } catch (_) {
-      errore = 'Non riesco a prendere la foto. Riprova.'; // qualcosa che nessuno aveva previsto: la pagina non resta ad aspettare
+      errore = seNo; // la pagina non resta ad aspettare
     }
     if (giro != _giro) return;
-    if (file == null) return _metti(state.con(inArrivo: false, errore: () => errore));
-    final pezzo = (file: file, fotocamera: fotocamera), pezzi = [...state.pezzi];
-    final posto = alPosto != null && alPosto < pezzi.length ? alPosto : pezzi.length;
-    posto < pezzi.length ? pezzi[posto] = pezzo : pezzi.add(pezzo);
-    _metti(state.con(pezzi: pezzi, scelto: posto, inArrivo: false));
+    final buono = serve?.call() ?? true;
+    if (buono && file != null) fai(file);
+    _metti(state.con(inArrivo: --_attese > 0, errore: buono && errore != null ? () => errore : null));
   }
 
   void guarda(int quale) => _metti(state.con(scelto: quale));
@@ -131,10 +171,7 @@ class ScattoNotifier extends Notifier<Scatto> {
     return true;
   }
 
-  void svuota() {
-    _giro = Object();
-    _metti(Scatto(id: nuovoId()));
-  }
+  void svuota() => _ricomincia(Scatto(id: nuovoId()));
 }
 
 final scattoProvider = NotifierProvider<ScattoNotifier, Scatto>(ScattoNotifier.new);
@@ -148,7 +185,11 @@ void scatta(BuildContext context, {String? progetto, String? alPostoDi}) {
 
 /// Chiamata prima di lasciare «Scatta»: se ci sono foto non ancora al sicuro chiede. Vero se si può andare.
 Future<bool> lasciaScatto(BuildContext context) async {
-  final app = ProviderScope.containerOf(context, listen: false);
+  final app = ProviderScope.containerOf(context, listen: false), router = GoRouter.of(context);
+  // Con «indietro» e «avanti» del browser go_router rifà tutte le pagine aperte, e chiede anche a questa quando si apre o si
+  // chiude solo il taglio, che le sta sopra
+  final verso = router.routeInformationProvider.value.uri.path;
+  if (verso.startsWith('/scatta') && verso != router.state.uri.path) return true;
   final quante = app.read(scattoProvider).pezzi.length, notifier = app.read(scattoProvider.notifier);
   // Se è l'accesso a essere scaduto non si chiede niente: le foto restano, e si ritrovano dopo essere rientrati
   if (app.read(sessioneProvider).value != null) {
@@ -164,6 +205,11 @@ Future<bool> lasciaScatto(BuildContext context) async {
       );
       notifier.inDomanda = false;
       if (!via) return false;
+      // Chiuso il taglio, nella storia del browser ci sono due «Scatta» di fila: «indietro» porta dall'una all'altra, e si
+      // resterebbe qui senza più niente
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (router.state.uri.path == '/scatta') router.canPop() ? router.pop() : router.go('/');
+      });
     }
     notifier.svuota();
   }

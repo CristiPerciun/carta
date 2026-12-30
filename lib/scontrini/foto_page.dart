@@ -19,6 +19,7 @@ class FotoPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scontrino = ref.watch(scontrinoProvider(id)), foto = scontrino.daMostrare?.foto;
+    final inPiedi = MediaQuery.orientationOf(context) == Orientation.portrait;
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => esci(context)},
       child: FocusScope(
@@ -48,7 +49,13 @@ class FotoPage extends ConsumerWidget {
                                   ),
                           ),
                         )
-                      : VistaFoto(foto),
+                      // Alla cassa lo scontrino va fatto vedere tutto: la crocetta gli sta accanto, e non sopra
+                      : VistaFoto(
+                          foto,
+                          margine: inPiedi
+                              ? const EdgeInsets.fromLTRB(12, 68, 12, 12)
+                              : const EdgeInsets.symmetric(horizontal: 68, vertical: 12),
+                        ),
                 ),
                 Positioned(
                   top: 12,
@@ -73,7 +80,7 @@ class FotoPage extends ConsumerWidget {
 /// I pezzi di uno scontrino da guardare da vicino: si ingrandiscono con due dita, con la rotella o toccando due volte, e
 /// se sono più d'uno si sfogliano.
 class VistaFoto extends ConsumerStatefulWidget {
-  const VistaFoto(this.foto, {super.key, this.larga = false, this.nome = 'scontrino'});
+  const VistaFoto(this.foto, {super.key, this.larga = false, this.nome = 'scontrino', this.margine = EdgeInsets.zero});
 
   final List<FotoScontrino> foto;
 
@@ -82,6 +89,9 @@ class VistaFoto extends ConsumerStatefulWidget {
 
   /// Larga quanto il posto che ha, e si scorre: serve mentre si ricopiano i dati. Se no si vede intera.
   final bool larga;
+
+  /// Il vuoto che le resta intorno quando si vede intera. Da ingrandita prende tutto lo spazio.
+  final EdgeInsets margine;
 
   @override
   ConsumerState<VistaFoto> createState() => _VistaFotoState();
@@ -126,6 +136,7 @@ class _VistaFotoState extends ConsumerState<VistaFoto> {
                   : (widget.nome == 'scontrino' ? 'La foto dello scontrino' : widget.nome),
               file: widget.nome,
               larga: widget.larga,
+              margine: widget.margine,
               onIngrandita: (si) => setState(() => _ingrandita = si),
             ),
           ),
@@ -153,11 +164,19 @@ class _VistaFotoState extends ConsumerState<VistaFoto> {
 }
 
 class _Pezzo extends ConsumerStatefulWidget {
-  const _Pezzo(this.foto, {required this.nome, required this.file, required this.larga, required this.onIngrandita});
+  const _Pezzo(
+    this.foto, {
+    required this.nome,
+    required this.file,
+    required this.larga,
+    required this.margine,
+    required this.onIngrandita,
+  });
 
   final FotoScontrino foto;
   final String nome, file;
   final bool larga;
+  final EdgeInsets margine;
   final ValueChanged<bool> onIngrandita;
 
   @override
@@ -263,7 +282,15 @@ class _PezzoState extends ConsumerState<_Pezzo> {
                     child: Image.memory(byte, fit: BoxFit.fitWidth, excludeFromSemantics: true, errorBuilder: rovinata),
                   )
                 : SizedBox.expand(
-                    child: Image.memory(byte, fit: BoxFit.contain, excludeFromSemantics: true, errorBuilder: rovinata),
+                    child: Padding(
+                      padding: widget.margine,
+                      child: Image.memory(
+                        byte,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
+                        errorBuilder: rovinata,
+                      ),
+                    ),
                   ),
           ),
         ),
