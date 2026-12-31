@@ -71,6 +71,10 @@ Della foto di uno scontrino si tiene solo lui, dritto e preso dall'originale, co
 
 Per un reso certi negozi non si accontentano dello scontrino: vogliono anche i codici del pagamento con la carta (`AUT`, `STAN`), con cui il loro terminale lo ritrova. Si leggono dalla ricevuta della carta, se la si fotografa come ultimo pezzo, o si scrivono in «Tutti i dati fiscali». Stanno nella scheda per la cassa, con data, ora e totale.
 
+Lo scontrino che il negozio dà quando si rende qualcosa si fotografa come gli altri (`lib/scontrini/reso_page.dart`): l'app trova quello d'acquisto e propone gli articoli resi, da confermare. Per tutto il resto quello vale ancora.
+
+Lo stesso scontrino non entra due volte. A dire quale è sono la matricola del registratore e il numero, cioè la chiusura fiscale e il progressivo, comunque siano scritti. Se uno dei due manca o si legge male, ma il resto è uguale, l'app chiede «È lo stesso scontrino?»; e se si corregge qualcosa lo riguarda prima di confermare.
+
 ## L'accesso
 
 L'accesso dura un anno, sul dispositivo e nel browser dove si è entrati: Safari, Chrome e l'app sulla schermata Home hanno memorie separate. Con «Salva la password» la password resta su quel dispositivo cifrata con AES-GCM, e la chiave la custodisce il browser senza darla a nessuno (`lib/accesso/cassaforte_web.dart`). Si usa per rientrare, ma non si può leggere.

@@ -35,6 +35,8 @@ class BozzaScontrino {
     this.giaScritta,
     this.stessa,
     this.cercando = false,
+    this.riguardato,
+    this.risposta,
   });
 
   factory BozzaScontrino.di(Scontrino s, {bool aMano = false}) {
@@ -76,10 +78,23 @@ class BozzaScontrino {
   /// Vero finché non si sa se una così c'è.
   final bool cercando;
 
+  /// Se è già registrato, chiesto di nuovo al server dopo aver corretto dei dati, e com'erano quando lo si è chiesto (R13).
+  final ({String dati, Controllo esito})? riguardato;
+
+  /// Che cosa si è risposto a «È lo stesso scontrino?», e di quale si parlava.
+  final ({String altro, bool stesso})? risposta;
+
   /// Quella spesa, se è la stessa: lo scontrino diventa il suo, e quello che nessuno ha scelto qui è come l'aveva scritta.
   Spesa? get sua => stessa == true ? giaScritta : null;
 
-  BozzaScontrino _con({Scontrino? adesso, List<Parte>? parti, bool? ambitoScelto, bool? aMano}) => BozzaScontrino._(
+  BozzaScontrino _con({
+    Scontrino? adesso,
+    List<Parte>? parti,
+    bool? ambitoScelto,
+    bool? aMano,
+    ({String dati, Controllo esito})? riguardato,
+    ({String altro, bool stesso})? risposta,
+  }) => BozzaScontrino._(
     partenza: partenza,
     adesso: adesso ?? this.adesso,
     partiPrima: partiPrima,
@@ -90,6 +105,8 @@ class BozzaScontrino {
     giaScritta: giaScritta,
     stessa: stessa,
     cercando: cercando,
+    riguardato: riguardato ?? this.riguardato,
+    risposta: risposta ?? this.risposta,
   );
 
   // ------------------------------------------------------------------ correggere
@@ -185,6 +202,8 @@ class BozzaScontrino {
       giaScritta: trovata,
       stessa: risposta,
       cercando: cercando,
+      riguardato: riguardato,
+      risposta: this.risposta,
     );
   }
 
@@ -258,9 +277,9 @@ class BozzaScontrino {
   List<Controllo> get controlli {
     final suoi = [
       for (final c in partenza.controlli)
-        if (c.chiave != 'somma') c,
+        if (c.chiave != 'somma') c.chiave == 'doppione' ? doppione ?? c : c,
     ];
-    final validi = suoi.where((c) => !_cambiato(c.chiave)).toList();
+    final validi = suoi.where((c) => identical(c, riguardato?.esito) || !_cambiato(c.chiave)).toList();
     return [
       _somma,
       for (final c in validi)
@@ -272,27 +291,69 @@ class BozzaScontrino {
 
   bool _cambiato(String chiave) {
     final a = partenza, b = adesso;
-    final documento = a.matricola != b.matricola || a.data != b.data || a.numero != b.numero;
+    final documento =
+        a.matricola != b.matricola ||
+        a.data != b.data ||
+        a.numero != b.numero ||
+        a.totale != b.totale ||
+        a.ora != b.ora;
     return switch (chiave) {
-      'codice' => documento || a.totale != b.totale || a.ora != b.ora,
-      'doppione' => documento,
+      'codice' => documento,
+      // Se la matricola o il numero non ci sono, a dire che può essere lo stesso è anche il negozio
+      'doppione' => documento || a.nome != b.nome || a.partitaIva != b.partitaIva,
       'partita_iva' => a.partitaIva != b.partitaIva,
       'data' => a.data != b.data,
       _ => false,
     };
   }
 
+  // ------------------------------------------------------------------ è già registrato? (R13)
+
+  /// Il corpo di POST /scontrini/{id}/doppione: quello che serve a sapere se c'è già, com'è scritto adesso.
+  Map<String, dynamic> get documento => {
+    'nome': adesso.nome,
+    'partita_iva': adesso.partitaIva,
+    'matricola': adesso.matricola,
+    'numero': adesso.numero,
+    'data': data == null ? null : iso(data!),
+    'ora': adesso.ora,
+    'totale': adesso.totale,
+  };
+
+  /// Vero se la risposta del server è proprio su questi dati, e non su quelli di prima.
+  bool get _riguardati => riguardato?.dati == jsonEncode(documento);
+
+  /// Vero se si è corretto qualcosa: se c'è già va chiesto di nuovo, prima di confermare.
+  bool get daRiguardare => !_riguardati && (_cambiato('doppione') || adesso.data != data);
+
+  /// Se c'è già, con i dati di adesso. Null finché è [daRiguardare].
+  Controllo? get doppione => _riguardati
+      ? riguardato!.esito
+      : daRiguardare
+      ? null
+      : partenza.controllo('doppione');
+
+  BozzaScontrino conRiguardato(Controllo esito) => _con(riguardato: (dati: jsonEncode(documento), esito: esito));
+
+  /// Quello che può essere lo stesso, quando il server non ne è sicuro: lo sa solo chi li ha in mano.
+  String? get forseDoppioneDi => doppione?.esito == Esito.manca ? doppione!.altro : null;
+
+  /// Che cosa si è risposto di quello, o null.
+  bool? get stesso => risposta?.altro == forseDoppioneDi ? risposta?.stesso : null;
+
+  BozzaScontrino conRisposta(bool stesso) => _con(risposta: (altro: forseDoppioneDi!, stesso: stesso));
+
   /// L'id di quello già registrato, se è lo stesso scontrino: allora non si può confermare.
-  String? get doppioneDi {
-    final c = partenza.controllo('doppione');
-    return c?.esito == Esito.male && !_cambiato('doppione') ? c!.altro : null;
-  }
+  String? get doppioneDi => doppione?.esito == Esito.male ? doppione!.altro : (stesso == true ? forseDoppioneDi : null);
 
   /// Che cosa manca per confermarlo, o null.
   String? manca(Avvio avvio) {
     if (adesso.nome == null) return 'Manca il negozio';
     if (adesso.totale == null) return 'Manca il totale';
     if (data == null) return 'Manca la data';
+    // Correggendone uno confermato la domanda si vede, ma non ferma: se i suoi dati sono quelli di allora si era già risposto
+    final daRispondere = _riguardati || partenza.stato != StatoScontrino.confermato;
+    if (forseDoppioneDi != null && stesso == null && daRispondere) return 'Manca la risposta: è lo stesso scontrino?';
     if (cercando) return "Guardo se l'avevi già scritta…";
     if (giaScritta != null && stessa == null) return 'Manca la risposta: è la stessa spesa?';
     if (!divisa) return null;
@@ -307,7 +368,8 @@ class BozzaScontrino {
   // ------------------------------------------------------------------ mandare
 
   /// Vero se c'è qualcosa che andrebbe perso.
-  bool get cambiata => stessa != null || _impronta(adesso, parti) != _impronta(partenza, partiPrima);
+  bool get cambiata =>
+      stessa != null || risposta != null || _impronta(adesso, parti) != _impronta(partenza, partiPrima);
 
   static String _impronta(Scontrino s, List<Parte> parti) =>
       jsonEncode([_campi(s), for (final p in parti) p.progetto, for (final a in s.articoli) a.corpo()]);

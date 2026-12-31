@@ -269,6 +269,7 @@ final _pagine = [
       id: id,
       trovate: {for (final r in (q['righe'] ?? '').split(',')) ?int.tryParse(r)},
       cercavi: q['cercavi'] ?? '',
+      reso: q['reso'],
     ),
   ),
   _scontrino('/cassa', (id, _) => SchedaPage(id: id)),

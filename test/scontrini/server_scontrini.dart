@@ -36,6 +36,10 @@ class ServerScontrini {
   final richieste = <String>[];
   final corpi = <Json>[];
 
+  /// Se uno scontrino con questi dati è già registrato, chiesto prima di confermare.
+  Json Function(Json documento)? doppione = (_) => mai;
+  static const mai = {'chiave': 'doppione', 'esito': 'bene', 'frase': 'Mai registrato prima', 'altro': null};
+
   /// Se c'è, ogni richiesta fallisce così: 400 con la frase, 500, o niente (0).
   (int, String)? guasto;
 
@@ -73,6 +77,10 @@ class ServerScontrini {
       _ when s == null => _json({'detail': "Questo scontrino non c'è"}, 404),
       ('GET', null) => _json(s),
       ('PUT', 'conferma') => _conferma(id, corpo),
+      ('POST', 'doppione') => switch (doppione) {
+        null => _json({'detail': 'Non trovato'}, 404), // un server di prima
+        final dice => _json({'controllo': dice(corpo)}),
+      },
       ('POST', 'leggi') => _leggi(id),
       ('PUT', 'reso') => _json(s..['reso_chiuso'] = corpo['chiuso']),
       ('PUT', 'rimborsi') => _rimborsa(id, p[3], corpo),
@@ -222,6 +230,12 @@ class ServerScontrini {
     for (final x in nuove) {
       spese[x['id'] as String] = x;
     }
+    // Chi lo aspettava per segnare il suo reso adesso può farlo
+    for (final foglio in scontrini.values) {
+      for (final a in (foglio['reso'] as Json?)?['acquisti'] as List<dynamic>? ?? const []) {
+        if ((a as Json)['id'] == id) a['stato'] = 'confermato';
+      }
+    }
     final giorni = corpo['giorni_reso'] as int?, data = DateTime.parse(corpo['data'] as String);
     s
       ..addAll({
@@ -257,6 +271,9 @@ class ServerScontrini {
       }
     }
     if (spese.containsKey(rimborso)) return _json({'scontrino': s, 'spese': s['spese']});
+    if ((corpo['data'] as String).compareTo(s['data'] as String) < 0) {
+      return _no("Il reso non può essere prima dell'acquisto");
+    }
     final piene = [
       for (final x in s['spese'] as List<dynamic>)
         if ((x as Json)['rimborso_di'] == null) x,
@@ -296,6 +313,12 @@ class ServerScontrini {
     }
     for (final a in articoli) {
       a['resi'] = (a['resi'] as int) + (righe[a['riga']] ?? 0);
+    }
+    if (scontrini[corpo['da']] case final foglio?) {
+      foglio.addAll({
+        'stato': 'scartato',
+        'reso': {'segnato': id, 'acquisti': <Json>[]},
+      });
     }
     return _json({'scontrino': s, 'spese': s['spese']});
   }

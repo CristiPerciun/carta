@@ -153,6 +153,18 @@ class ScontrinoNotifier extends AsyncNotifier<Scontrino> {
     });
   }
 
+  /// Se è già registrato, con i dati corretti qui e non ancora confermati: [documento] è quello di API.md. Null se il server non
+  /// lo sa dire, perché è di prima: allora ci pensa quando si conferma.
+  Future<Controllo?> doppione(Map<String, dynamic> documento) async {
+    try {
+      final j = await _api.chiama('POST', '/scontrini/$id/doppione', documento);
+      return Rete.capisci<Controllo>(() => Controllo.daJson(j['controllo'] as Map<String, dynamic>));
+    } on ErroreRete catch (e) {
+      if (e.tipo == TipoErrore.rifiutata) return null;
+      rethrow;
+    }
+  }
+
   /// Con lui se ne vanno le sue spese e i rimborsi.
   Future<void> scarta() => _cambia((api) async {
     await api.chiama('DELETE', '/scontrini/$id');
@@ -163,18 +175,25 @@ class ScontrinoNotifier extends AsyncNotifier<Scontrino> {
   Future<void> chiudiReso(bool chiuso) =>
       _cambia((api) async => _metti(await api.chiama('PUT', '/scontrini/$id/reso', {'chiuso': chiuso})));
 
-  /// [quanti] pezzi di ogni riga, in millesimi. [rimborso] è l'id della spesa negativa che nasce: riprovando è lo stesso.
-  Future<void> rimborsa(String rimborso, {required Map<int, int> quanti, required int importo}) => _cambia((api) async {
-    final j = await api.chiama('PUT', '/scontrini/$id/rimborsi/$rimborso', {
-      'righe': [
-        for (final MapEntry(key: riga, value: quantita) in quanti.entries) {'riga': riga, 'quantita': quantita},
-      ],
-      'importo': importo,
-      'data': iso(ref.read(oggiProvider)),
-      'modificata': ref.read(oraProvider)().millisecondsSinceEpoch,
-    });
-    _metti(j['scontrino'] as Map<String, dynamic>);
-  });
+  /// [quanti] pezzi di ogni riga, in millesimi. [rimborso] è l'id della spesa negativa che nasce: riprovando è lo stesso. [foglio] è
+  /// lo scontrino del reso, se lo si è fotografato: il giorno è il suo, e da qui in poi è a posto.
+  Future<void> rimborsa(String rimborso, {required Map<int, int> quanti, required int importo, Scontrino? foglio}) =>
+      _cambia((api) async {
+        final oggi = ref.read(oggiProvider), comprato = state.value?.data, reso = foglio?.data;
+        // Letto male può venire prima dell'acquisto, o dopo oggi: non è quello, e vale oggi
+        final suo = reso != null && !reso.isAfter(oggi) && (comprato == null || !reso.isBefore(comprato));
+        final j = await api.chiama('PUT', '/scontrini/$id/rimborsi/$rimborso', {
+          'righe': [
+            for (final MapEntry(key: riga, value: quantita) in quanti.entries) {'riga': riga, 'quantita': quantita},
+          ],
+          'importo': importo,
+          'data': iso(suo ? reso : oggi),
+          'modificata': ref.read(oraProvider)().millisecondsSinceEpoch,
+          if (foglio != null) 'da': foglio.id,
+        });
+        _metti(j['scontrino'] as Map<String, dynamic>);
+        if (foglio != null && ref.mounted) ref.invalidate(scontrinoProvider(foglio.id));
+      });
 
   /// I pezzi tornano «non resi».
   Future<void> togliRimborso(String spesa) => _cambia((api) async {

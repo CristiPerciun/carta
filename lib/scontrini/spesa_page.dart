@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,15 +28,19 @@ import 'scontrino_aperto.dart';
 
 /// Uno scontrino confermato: quanto è costato davvero, fino a quando si può rendere, e che cosa si è già reso.
 ///
-/// Dalla ricerca si apre già sugli articoli che si cercavano, un po' più chiari degli altri.
+/// Dalla ricerca si apre già sugli articoli che si cercavano, un po' più chiari degli altri. Dallo scontrino di un reso, con quelli
+/// resi già scelti: chiudendosi risponde vero se li si è segnati.
 class SpesaPage extends ConsumerStatefulWidget {
-  const SpesaPage({super.key, required this.id, this.trovate = const {}, this.cercavi = ''});
+  const SpesaPage({super.key, required this.id, this.trovate = const {}, this.cercavi = '', this.reso});
 
   final String id;
 
   /// Le righe degli articoli trovati, e le parole con cui li si cercava.
   final Set<int> trovate;
   final String cercavi;
+
+  /// L'id dello scontrino del reso che si sta segnando, o null.
+  final String? reso;
 
   @override
   ConsumerState<SpesaPage> createState() => _SpesaPageState();
@@ -47,6 +53,10 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
   /// L'importo scritto a mano, se è diverso da quello che fanno i prezzi.
   int? _importo;
 
+  /// Lo scontrino del reso, da quando i suoi articoli si sono proposti e finché non sono segnati.
+  Scontrino? _foglio;
+  bool _proposti = false;
+
   /// L'id del rimborso che nascerà: sempre lo stesso se si riprova, così non entra due volte.
   String _rimborso = nuovoId();
 
@@ -56,9 +66,11 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
   /// Quanto è appena tornato indietro.
   int? _resi;
 
-  /// Il primo articolo trovato. Finché la pagina non è ferma lì non si vede: se no comincerebbe dall'alto, e poi salterebbe.
+  /// Il primo articolo trovato, o già scelto per il reso. Finché la pagina non è ferma lì non si vede: se no comincerebbe
+  /// dall'alto, e poi salterebbe.
   final _trovato = GlobalKey();
-  late bool _alPosto = widget.trovate.isEmpty;
+  late bool _alPosto = widget.trovate.isEmpty && widget.reso == null;
+  int? _primaResa;
 
   void _vaiAlTrovato() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted || _alPosto) return;
@@ -98,16 +110,43 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
     }
   }
 
-  void _annulla() => setState(() {
-    _scelti = null;
-    _importo = null;
-    _errore = null;
-  });
+  void _annulla() {
+    // Si veniva dallo scontrino del reso: può essere di un altro acquisto
+    if (_foglio != null && context.canPop()) return context.pop(false);
+    setState(() {
+      _scelti = null;
+      _importo = null;
+      _errore = null;
+      _foglio = null;
+    });
+  }
 
-  /// Cambiando gli articoli si torna all'importo che fanno i prezzi.
+  /// Quello che c'è scritto sullo scontrino del reso, già scelto. Va comunque guardato: a leggerlo è stata una macchina.
+  void _proponi(Scontrino s, Scontrino foglio) {
+    _proposti = true;
+    if (foglio.reso == null || foglio.reso!.segnato != null) return; // intanto lo si è segnato
+    _foglio = foglio;
+    if (s.articoli.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _soloImporto(s);
+      });
+      return;
+    }
+    final resi = _acquisto(foglio)?.righe ?? const {};
+    _scelti = {
+      for (final a in s.articoli)
+        if (resi[a.riga] case final quanti? when a.restano > 0) a.riga: min(quanti, a.restano),
+    };
+    _primaResa = _scelti!.keys.firstOrNull;
+    _importo = foglio.totale;
+  }
+
+  Acquisto? _acquisto(Scontrino foglio) => foglio.reso?.acquisti.where((a) => a.id == _id).firstOrNull;
+
+  /// Cambiando gli articoli si torna all'importo che fanno i prezzi, o a quello scritto sullo scontrino del reso.
   void _scegli(Articolo a, int? quanti) => setState(() {
     quanti == null ? _scelti!.remove(a.riga) : _scelti![a.riga] = quanti;
-    _importo = null;
+    _importo = _foglio?.totale;
     _errore = null;
   });
 
@@ -120,15 +159,23 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
     if (importo > s.netto) {
       return setState(() => _errore = 'Al massimo ${euro(s.netto, simbolo: true)}: è quello che resta della spesa.');
     }
-    if (!await _fai(() => _scontrino.rimborsa(_rimborso, quanti: quanti, importo: importo)) || !mounted) return;
+    final foglio = _foglio, messaggero = ScaffoldMessenger.of(context);
+    if (!await _fai(() => _scontrino.rimborsa(_rimborso, quanti: quanti, importo: importo, foglio: foglio)) ||
+        !mounted) {
+      return;
+    }
     setState(() {
       _scelti = null;
       _importo = null;
+      _foglio = null;
       _rimborso = nuovoId();
       _resi = importo;
     });
     final dopo = ref.read(scontrinoProvider(_id)).value;
     if (dopo != null) await chiediSeToglierle(context, ref, _rese(dopo));
+    if (foglio == null || !mounted || !context.canPop()) return;
+    avvisa(messaggero, 'Segnato il reso di ${euro(importo, simbolo: true)}');
+    context.pop(true);
   }
 
   /// Le garanzie tenute di quello che è tornato tutto indietro.
@@ -146,7 +193,7 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
 
   /// Senza articoli non c'è da scegliere: si dice solo quanto è tornato indietro.
   Future<void> _soloImporto(Scontrino s) async {
-    final importo = await chiediImporto(context, s.netto);
+    final importo = await chiediImporto(context, _foglio?.totale ?? s.netto);
     if (importo != null && mounted) await _segna(s, const {}, importo);
   }
 
@@ -194,13 +241,18 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
               ),
       );
     }
+    if (widget.reso case final reso? when !_proposti) {
+      final foglio = ref.watch(scontrinoProvider(reso));
+      if (foglio.daMostrare case final arrivato?) _proponi(s, arrivato);
+      _proposti = _proposti || foglio.hasError; // senza il foglio si sceglie da soli
+    }
     final avvio = ref.watch(avvioProvider).value ?? const Avvio(), oggi = ref.watch(oggiProvider);
     final rendendo = _scelti != null, piene = s.spesePiene.toList();
     final tenute = ref.watch(garanzieDiProvider((scontrino: _id, spesa: null)));
     // Di quello che si consuma non si tiene la garanzia; se qualcuno l'ha tenuta lo stesso, si vede
     final siGarantisce = tenute.isNotEmpty || !siConsuma.contains(piene.firstOrNull?.categoria ?? s.categoria);
-    final primo = s.articoli.where((a) => widget.trovate.contains(a.riga)).firstOrNull;
-    if (!_alPosto) _vaiAlTrovato();
+    final primo = s.articoli.where((a) => widget.trovate.contains(a.riga) || a.riga == _primaResa).firstOrNull;
+    if (!_alPosto && (widget.reso == null || _proposti)) _vaiAlTrovato();
     return Pagina(
       titolo: s.nome ?? 'Scontrino',
       sottoIlTitolo: 4,
@@ -237,7 +289,11 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
               onRicorda: _lavoro ? null : (si) => _fai(() => _scontrino.chiudiReso(!si)),
             ),
             if (s.articoli.isNotEmpty) ...[
-              Titoletto(rendendo ? 'Che cosa hai reso?' : quantiArticoli(s.articoli.length), sopra: 14),
+              Titoletto(
+                rendendo ? 'Che cosa hai reso?' : quantiArticoli(s.articoli.length),
+                sotto: rendendo && _foglio != null ? _suQuelFoglio(_acquisto(_foglio!)) : null,
+                sopra: 14,
+              ),
               Scheda(
                 righe: [
                   for (final a in s.articoli)
@@ -319,6 +375,19 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
         ),
       ),
     );
+  }
+
+  /// Da dove vengono gli articoli già scelti, e che cosa di quel foglio qui non si trova.
+  static String _suQuelFoglio(Acquisto? a) {
+    String quali(List<String> nomi) => nomi.map((n) => '«$n»').join(', ');
+    return [
+      a == null || a.righe.isEmpty
+          ? 'Non riconosco quelli scritti sullo scontrino del reso: scegli tu.'
+          : 'Sono quelli scritti sullo scontrino del reso. Per gli altri questo vale ancora.',
+      if (a != null && a.giaResi.isNotEmpty)
+        '${quali(a.giaResi)}: ${a.giaResi.length == 1 ? 'è già segnato' : 'sono già segnati'}.',
+      if (a != null && a.nonCiSono.isNotEmpty) '${quali(a.nonCiSono)}: qui non c\'è.',
+    ].join(' ');
   }
 
   Widget _segnaIlRimborso(Scontrino s) {

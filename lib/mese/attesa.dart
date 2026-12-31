@@ -8,7 +8,15 @@ enum TipoAttesa { scontrino, scadenza, reso }
 /// Una riga di «Ti aspettano»: uno scontrino da confermare, una bolletta senza importo, un reso che finisce.
 @immutable
 class Attesa {
-  const Attesa({required this.tipo, required this.id, required this.titolo, this.importo, this.data, this.stato});
+  const Attesa({
+    required this.tipo,
+    required this.id,
+    required this.titolo,
+    this.importo,
+    this.data,
+    this.stato,
+    this.diUnReso = false,
+  });
 
   /// Null se è di un tipo che questa versione non conosce: il server può essere più nuovo dell'app, che allora mostra il
   /// resto.
@@ -22,6 +30,7 @@ class Attesa {
       importo: j['importo'] as int?,
       data: j['data'] is String ? daIso(j['data'] as String) : null,
       stato: StatoScontrino.da(j['stato']),
+      diUnReso: j['genere'] == 'reso',
     );
   }
 
@@ -37,6 +46,9 @@ class Attesa {
   /// Di uno scontrino: a che punto è.
   final StatoScontrino? stato;
 
+  /// Vero se non è di un acquisto, ma quello che il negozio dà quando si rende qualcosa.
+  final bool diUnReso;
+
   Map<String, dynamic> toJson() => {
     'tipo': tipo.name,
     'id': id,
@@ -44,5 +56,6 @@ class Attesa {
     'importo': importo,
     'data': data == null ? null : iso(data!),
     'stato': stato?.codice,
+    if (diUnReso) 'genere': 'reso',
   };
 }

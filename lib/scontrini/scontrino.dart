@@ -41,8 +41,84 @@ class Controllo {
   final Esito esito;
   final String frase;
 
-  /// Per un doppione, l'id di quello già registrato.
+  /// Per un doppione, l'id di quello già registrato. Con [Esito.male] è proprio lui; con [Esito.manca] può darsi, e si chiede.
   final String? altro;
+}
+
+/// Uno scontrino d'acquisto da cui può venire un reso, e che cosa di lui è tornato indietro.
+@immutable
+class Acquisto {
+  const Acquisto({
+    required this.id,
+    this.confermato = true,
+    this.nome,
+    this.data,
+    this.ora,
+    this.numero,
+    this.totale,
+    this.sicuro = false,
+    this.righe = const {},
+    this.nonCiSono = const [],
+    this.giaResi = const [],
+  });
+
+  factory Acquisto.daJson(Map<String, dynamic> j) {
+    final mancano = [for (final m in j['mancano'] as List<dynamic>? ?? const []) m as Map<String, dynamic>];
+    List<String> quali(bool resi) => [
+      for (final m in mancano)
+        if ((m['gia_reso'] as bool? ?? false) == resi) m['descrizione'] as String,
+    ];
+    return Acquisto(
+      id: j['id'] as String,
+      confermato: j['stato'] == StatoScontrino.confermato.codice,
+      nome: Scontrino._testo(j['nome']),
+      data: Scontrino._data(j['data']),
+      ora: Scontrino._testo(j['ora']),
+      numero: Scontrino._testo(j['numero']),
+      totale: j['totale'] as int?,
+      sicuro: j['sicuro'] as bool? ?? false,
+      righe: {
+        for (final r in j['righe'] as List<dynamic>? ?? const [])
+          (r as Map<String, dynamic>)['riga'] as int: r['quantita'] as int,
+      },
+      nonCiSono: quali(false),
+      giaResi: quali(true),
+    );
+  }
+
+  final String id;
+
+  /// Falso se aspetta ancora di essere controllato: prima va confermato.
+  final bool confermato;
+  final String? nome, ora, numero;
+  final DateTime? data;
+  final int? totale;
+
+  /// Vero se il suo numero è stampato sullo scontrino del reso.
+  final bool sicuro;
+
+  /// Quanti pezzi di ogni suo articolo sono scritti sul reso, in millesimi.
+  final Map<int, int> righe;
+
+  /// Quello che c'è scritto sul reso e qui no, o risulta già reso.
+  final List<String> nonCiSono, giaResi;
+}
+
+/// Quello che si sa dello scontrino che il negozio dà quando si rende qualcosa.
+@immutable
+class Reso {
+  const Reso({this.segnato, this.acquisti = const []});
+
+  factory Reso.daJson(Map<String, dynamic> j) => Reso(
+    segnato: j['segnato'] as String?,
+    acquisti: [for (final a in j['acquisti'] as List<dynamic>? ?? const []) Acquisto.daJson(a as Map<String, dynamic>)],
+  );
+
+  /// L'id dello scontrino d'acquisto dove è già segnato.
+  final String? segnato;
+
+  /// Quelli da cui può venire, dal più probabile.
+  final List<Acquisto> acquisti;
 }
 
 @immutable
@@ -214,6 +290,7 @@ class Scontrino {
     this.foto = const [],
     this.documenti = const [],
     this.controlli = const [],
+    this.reso,
     this.spese = const [],
   });
 
@@ -259,6 +336,7 @@ class Scontrino {
       foto: elenco('foto', FotoScontrino.daJson),
       documenti: elenco('documenti', Documento.daJson),
       controlli: elenco('controlli', Controllo.daJson),
+      reso: j['reso'] is Map<String, dynamic> ? Reso.daJson(j['reso'] as Map<String, dynamic>) : null,
       spese: spese,
     );
   }
@@ -313,6 +391,9 @@ class Scontrino {
   /// Quelli aggiunti alle sue spese.
   final List<Documento> documenti;
   final List<Controllo> controlli;
+
+  /// Se non è un acquisto ma lo scontrino di un reso, di che cosa.
+  final Reso? reso;
 
   /// Quelle nate da qui, rimborsi compresi. Vuoto finché non è confermato.
   final List<Spesa> spese;
@@ -380,6 +461,7 @@ class Scontrino {
     foto: foto,
     documenti: documenti,
     controlli: controlli,
+    reso: reso,
     spese: spese,
   );
 

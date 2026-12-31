@@ -18,6 +18,7 @@ import 'conti.dart';
 import 'fogli_scontrino.dart';
 import 'foto_page.dart';
 import 'parti_scontrino.dart';
+import 'reso_page.dart';
 import 'scatto.dart';
 import 'scontrino.dart';
 import 'scontrino_aperto.dart';
@@ -81,20 +82,44 @@ class _ControllaPageState extends ConsumerState<ControllaPage> {
     }
   }
 
-  Future<void> _conferma(BozzaScontrino b, Avvio avvio) async {
+  final _domanda = GlobalKey();
+
+  /// Chiede al server se è già registrato, con i dati corretti qui. Null se bisogna fermarsi: lo è, o va prima risposto a «È lo
+  /// stesso scontrino?», o il server non ha risposto.
+  Future<BozzaScontrino?> _riguarda(BozzaScontrino b) async {
+    Controllo? esito;
+    if (!await _fai(() async => esito = await _scontrino.doppione(b.documento)) || !mounted) return null;
+    if (esito == null) return b;
+    final dopo = b.conRiguardato(esito!);
+    ref.read(bozzaScontrinoProvider(_id).notifier).scrivi(dopo);
+    if (dopo.doppioneDi == null && (dopo.forseDoppioneDi == null || dopo.stesso != null)) return dopo;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_domanda.currentContext case final dove?) Scrollable.ensureVisible(dove, alignment: .3);
+    });
+    return null;
+  }
+
+  Future<void> _conferma(BozzaScontrino corretta, Avvio avvio) async {
     final messaggero = ScaffoldMessenger.of(context), router = GoRouter.of(context);
     final bozza = ref.read(bozzaScontrinoProvider(_id).notifier);
     final momento = ref.read(oraProvider)().millisecondsSinceEpoch;
     // Prima di provarci si mette da parte: gli id delle spese devono restare gli stessi, se si riprova
-    bozza.scrivi(b);
-    if (!await _fai(() => _scontrino.conferma(b.corpo(avvio, momento: momento), sua: b.sua))) return;
+    bozza.scrivi(corretta);
+    final b = corretta.daRiguardare ? await _riguarda(corretta) : corretta;
+    if (b == null || !await _fai(() => _scontrino.conferma(b.corpo(avvio, momento: momento), sua: b.sua))) return;
     if (!mounted) return;
     _confermato = b;
     bozza.svuota();
-    avvisa(messaggero, 'Confermato: ${b.adesso.nome}, ${euro(b.adesso.totale!, simbolo: true)}');
-    // Correggendo si era partiti dalla sua Spesa: si torna lì, invece di aprirne un'altra uguale sopra
     final pagine = router.routerDelegate.currentConfiguration.matches;
     final sotto = pagine.length > 1 ? pagine[pagine.length - 2].matchedLocation : null;
+    // Lo aspettava un altro scontrino, per esempio quello del suo reso: si torna lì, dove adesso si può andare avanti. La frase in
+    // basso coprirebbe il suo pulsante
+    if (RegExp(r'^/scontrino/([^/]+)$').firstMatch(sotto ?? '')?[1] case final altro?) {
+      ref.invalidate(scontrinoProvider(altro));
+      return router.pop();
+    }
+    avvisa(messaggero, 'Confermato: ${b.adesso.nome}, ${euro(b.adesso.totale!, simbolo: true)}');
+    // Correggendo si era partiti dalla sua Spesa: si torna lì, invece di aprirne un'altra uguale sopra
     sotto == '/scontrino/$_id/spesa' ? router.pop() : router.pushReplacement('/scontrino/$_id/spesa');
   }
 
@@ -138,6 +163,17 @@ class _ControllaPageState extends ConsumerState<ControllaPage> {
             : Text('Prendo lo scontrino…', style: Stile.testo(14, colore: Sistem.tenue)),
       );
     }
+    if (s.reso?.segnato case final dove?) {
+      return Pagina(
+        titolo: 'Scontrino di un reso',
+        corpo: Messaggio(
+          titolo: 'Questo reso è già segnato',
+          testo: 'La sua foto è tra i documenti di quello che avevi comprato.',
+          azione: 'Apri lo scontrino',
+          onAzione: () => context.pushReplacement('/scontrino/$dove/spesa'),
+        ),
+      );
+    }
     if (s.stato == StatoScontrino.scartato) {
       return Pagina(
         titolo: 'Scontrino',
@@ -154,6 +190,15 @@ class _ControllaPageState extends ConsumerState<ControllaPage> {
       etichetta: 'Scarta lo scontrino',
       onTap: _lavoro ? null : () => _scarta(s),
     );
+    if (!b.aMano && s.reso != null) {
+      return ResoPage(
+        s,
+        cestino: cestino,
+        errore: _errore,
+        onNonLoE: _lavoro ? null : () => _cambia((b) => b.compilaAMano()),
+        onScarta: _lavoro ? null : () => _scarta(s),
+      );
+    }
     if (!b.aMano && s.stato == StatoScontrino.daLeggere) return _daLeggere(s, cestino);
     if (!b.aMano && s.stato == StatoScontrino.illeggibile) return _illeggibile(s, cestino);
 
@@ -194,12 +239,29 @@ class _ControllaPageState extends ConsumerState<ControllaPage> {
             _Principali(b, onCambia: _cambia),
           ],
           const SizedBox(height: 14),
-          _Controlli(b.controlli),
+          _Controlli([
+            // Se c'è la domanda, lo dice già lei
+            for (final c in b.controlli)
+              if (c.chiave != 'doppione' || b.forseDoppioneDi == null) c,
+          ], onDati: () => context.push('/scontrino/$_id/dati')),
           FaPosto(
-            child: switch (b.doppioneDi == null ? b.giaScritta : null) {
-              final s? => _GiaScritta(s, stessa: b.stessa, onRisposta: (si) => _cambia((b) => b.rispondi(si))),
-              null => const SizedBox(width: double.infinity),
-            },
+            key: _domanda,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (b.forseDoppioneDi case final altro?)
+                  _LoStesso(
+                    b.doppione!.frase,
+                    altro,
+                    stesso: b.stesso,
+                    onRisposta: (si) => _cambia((b) => b.conRisposta(si)),
+                  ),
+                // Una alla volta: se lo scontrino è lo stesso, non importa più se la spesa era già scritta
+                if (b.giaScritta case final s?
+                    when b.doppioneDi == null && (b.forseDoppioneDi == null || b.stesso == false))
+                  _GiaScritta(s, stessa: b.stessa, onRisposta: (si) => _cambia((b) => b.rispondi(si))),
+              ],
+            ),
           ),
           Titoletto(b.adesso.articoli.isEmpty ? 'Articoli' : quantiArticoli(b.adesso.articoli.length), sopra: 14),
           _Articoli(b, avvio: avvio, onCambia: _cambia),
@@ -218,7 +280,8 @@ class _ControllaPageState extends ConsumerState<ControllaPage> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FraseInFondo(_errore, allarme: true),
+          // Se lo si è scoperto confermando, la riga dei controlli può essere più in alto di quello che si vede
+          FraseInFondo(_errore ?? (b.riguardato == null ? null : b.doppione?.frase), allarme: true),
           DuePulsanti(
             Pulsante('Apri quello', alto: 56, onTap: () => context.push('/scontrino/$altro/spesa')),
             Pulsante('Scarta questo', alto: 56, primario: false, onTap: _lavoro ? null : () => _scarta(b.partenza)),
@@ -448,9 +511,12 @@ class _Principali extends ConsumerWidget {
 // ---------------------------------------------------------------------- i controlli
 
 class _Controlli extends StatelessWidget {
-  const _Controlli(this.controlli);
+  const _Controlli(this.controlli, {required this.onDati});
 
   final List<Controllo> controlli;
+
+  /// Dove si scrivono i dati che mancano per sapere se è già registrato.
+  final VoidCallback onDati;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -488,6 +554,15 @@ class _Controlli extends StatelessWidget {
               ],
             ),
           ),
+          // Senza matricola e numero lo stesso scontrino può entrare due volte: chi ha la carta in mano li può scrivere
+          if (c.chiave == 'doppione' && c.esito == Esito.manca && c.altro == null)
+            Padding(
+              padding: const EdgeInsets.only(left: 24),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Collegamento('Scrivili tu', onTap: onDati),
+              ),
+            ),
         ],
       ],
     ),
@@ -501,8 +576,58 @@ class _Controlli extends StatelessWidget {
   };
 }
 
-/// «È la stessa spesa?» (R18). Non ha una risposta già pronta: contarla due volte, o farne sparire una, lo sa solo chi l'ha
-/// fatta. La cornice resta accesa finché non risponde, come quella di un articolo in dubbio.
+/// Una domanda che non ha una risposta già pronta: la sa solo chi ha fatto la spesa. La cornice resta accesa finché non risponde,
+/// come quella di un articolo in dubbio.
+class _Domanda extends StatelessWidget {
+  const _Domanda(
+    this.domanda, {
+    this.dettaglio,
+    required this.si,
+    required this.no,
+    required this.risposta,
+    required this.onRisposta,
+  });
+
+  final String domanda, si, no;
+
+  /// Sotto la domanda, quello che aiuta a rispondere.
+  final Widget? dettaglio;
+  final bool? risposta;
+  final ValueChanged<bool> onRisposta;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: durata(context, Sistem.normale),
+    margin: const EdgeInsets.only(top: 14),
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+    decoration: BoxDecoration(
+      color: Sistem.scheda,
+      borderRadius: BorderRadius.circular(Sistem.raggio),
+      border: Border.all(color: risposta == null ? Sistem.medio : Sistem.bordo),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(domanda, style: Stile.testo(14, colore: Sistem.forte)),
+        ),
+        ?dettaglio,
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Pillola(si, scelta: risposta == true, onTap: () => onRisposta(true)),
+            Pillola(no, scelta: risposta == false, onTap: () => onRisposta(false)),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// «È la stessa spesa?» (R18): contarla due volte, o farne sparire una, sarebbe lo stesso sbaglio.
 class _GiaScritta extends ConsumerWidget {
   const _GiaScritta(this.spesa, {required this.stessa, required this.onRisposta});
 
@@ -511,38 +636,58 @@ class _GiaScritta extends ConsumerWidget {
   final ValueChanged<bool> onRisposta;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AnimatedContainer(
-    duration: durata(context, Sistem.normale),
-    margin: const EdgeInsets.only(top: 14),
-    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-    decoration: BoxDecoration(
-      color: Sistem.scheda,
-      borderRadius: BorderRadius.circular(Sistem.raggio),
-      border: Border.all(color: stessa == null ? Sistem.medio : Sistem.bordo),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            'Hai già scritto «${spesa.descrizione}», ${euro(spesa.importo, simbolo: true)}, '
-            '${ilGiornoEMese(spesa.data, ref.watch(oggiProvider))}. È\u00A0la stessa spesa?',
-            style: Stile.testo(14, colore: Sistem.forte),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Pillola('Sì, è la stessa', scelta: stessa == true, onTap: () => onRisposta(true)),
-            Pillola("No, è un'altra", scelta: stessa == false, onTap: () => onRisposta(false)),
-          ],
-        ),
-      ],
-    ),
+  Widget build(BuildContext context, WidgetRef ref) => _Domanda(
+    'Hai già scritto «${spesa.descrizione}», ${euro(spesa.importo, simbolo: true)}, '
+    '${ilGiornoEMese(spesa.data, ref.watch(oggiProvider))}. È\u00A0la stessa spesa?',
+    si: 'Sì, è la stessa',
+    no: "No, è un'altra",
+    risposta: stessa,
+    onRisposta: onRisposta,
   );
+}
+
+/// «È lo stesso scontrino?» (R13): il server non ne è sicuro, perché su uno dei due la matricola o il numero mancano, o si leggono
+/// male. Dell'altro si fa vedere quello che serve a riconoscerlo.
+class _LoStesso extends ConsumerWidget {
+  const _LoStesso(this.frase, this.altro, {required this.stesso, required this.onRisposta});
+
+  final String frase, altro;
+  final bool? stesso;
+  final ValueChanged<bool> onRisposta;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final letto = ref.watch(scontrinoProvider(altro)), s = letto.daMostrare, oggi = ref.watch(oggiProvider);
+    return _Domanda(
+      '$frase. È\u00A0lo stesso scontrino?',
+      dettaglio: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 4),
+          Text(
+            s == null
+                ? (letto.hasError ? fraseErrore(letto.error) : 'Guardo qual è…')
+                : [
+                    ?s.nome,
+                    if (s.totale != null) euro(s.totale!, simbolo: true),
+                    if (s.data != null) giornoEOra(s.data!, s.ora, oggi).toLowerCase(),
+                    s.numero == null ? 'senza numero' : 'n.\u00A0${s.numero}',
+                  ].join(', '),
+            style: Stile.testo(13, colore: Sistem.medio),
+          ),
+          if (s != null && s.foto.isNotEmpty)
+            Transform.translate(
+              offset: const Offset(-4, 0),
+              child: Collegamento('Guarda la sua foto', onTap: () => context.push('/scontrino/$altro/foto')),
+            ),
+        ],
+      ),
+      si: 'Sì, è lo stesso',
+      no: 'No, è un altro',
+      risposta: stesso,
+      onRisposta: onRisposta,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------- gli articoli

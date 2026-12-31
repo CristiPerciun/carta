@@ -516,6 +516,204 @@ void main() {
       expect(find.byType(MesePage), findsOneWidget);
     });
 
+    const chiede = 'Può essere uno già registrato, il 3 gennaio', manca = 'Manca la risposta: è lo stesso scontrino?';
+    final si = find.widgetWithText(Pillola, 'Sì, è lo stesso'), no = find.widgetWithText(Pillola, 'No, è un altro');
+
+    /// Il server non è sicuro che sia «primo», che è già registrato: su questo il numero non si legge.
+    Json forse() => tecnomat('tecnomat', {
+      'numero': null,
+      'articoli': [articolo(1, 'Colla', 5000), articolo(2, 'Profilo', 3430)],
+      'controlli': [
+        {'chiave': 'somma', 'esito': 'bene', 'frase': 'La somma degli articoli torna', 'altro': null},
+        {'chiave': 'doppione', 'esito': 'manca', 'frase': chiede, 'altro': 'primo'},
+      ],
+    });
+
+    inOgniMisura('se il server non è sicuro lo si chiede, e prima non si conferma', (tester, misura) async {
+      final f = Fuori()
+        ..metti(confermato('primo'))
+        ..metti(forse());
+      await f.apre(tester, qui);
+      await conLeFoto(tester);
+      expect(find.text('$chiede. È\u00A0lo stesso scontrino?'), findsOneWidget);
+      expect(find.text('Tecnomat, €\u00A084,30, sabato 16 gennaio, 11:42, n.\u00A00412-0087'), findsOneWidget);
+      expect(find.text(chiede), findsNothing, reason: 'lo dice già la domanda');
+      expect(find.text(manca), findsOneWidget);
+      expect(acceso(tester, 'Conferma €\u00A084,30'), isFalse);
+      await foto(tester, 'controlla/26 è lo stesso $misura');
+      await tocca(tester, no);
+      expect(acceso(tester, 'Conferma €\u00A084,30'), isTrue);
+      await tocca(tester, pulsante('Conferma €\u00A084,30'));
+      expect(f.server.scontrini['tecnomat']!['stato'], 'confermato');
+      expect(f.server.richieste.where((r) => r.contains('doppione')), isEmpty, reason: 'non si è corretto niente');
+    });
+
+    testWidgets('per rispondere si può guardare la foto dell\'altro', (tester) async {
+      schermo(tester, telefono);
+      final f = Fuori()
+        ..metti(confermato('primo'))
+        ..metti(forse());
+      await f.apre(tester, qui);
+      await tocca(tester, find.text('Guarda la sua foto'));
+      expect(indirizzoDi(tester), '/scontrino/primo/foto');
+      await tocca(tester, find.bySemanticsLabel('Chiudi'));
+      expect(find.text(manca), findsOneWidget);
+    });
+
+    testWidgets('se è lo stesso si scarta questo, come quando il server ne è sicuro', (tester) async {
+      schermo(tester, telefono);
+      final f = Fuori()
+        ..metti(confermato('primo'))
+        ..metti(forse());
+      await f.apre(tester, qui);
+      await tocca(tester, si);
+      expect(find.textContaining('Conferma'), findsNothing);
+      expect(pulsante('Apri quello'), findsOneWidget);
+      await tocca(tester, no); // ci si può ripensare
+      expect(acceso(tester, 'Conferma €\u00A084,30'), isTrue);
+      await tocca(tester, si);
+      await tocca(tester, pulsante('Scarta questo'));
+      await tocca(tester, pulsante('Scarta'));
+      expect(f.server.scontrini['tecnomat']!['stato'], 'scartato');
+    });
+
+    testWidgets('se è un altro si chiede anche della spesa scritta a mano: una domanda alla volta', (tester) async {
+      schermo(tester, telefono);
+      final f = Fuori()
+        ..metti(confermato('primo'))
+        ..metti(forse());
+      final scritta = Spesa.daJson(spesaDi('nessuno')..['scontrino'] = null);
+      await f.apre(
+        tester,
+        qui,
+        mese: AsyncData(VistaMese(mese: gennaio, spese: [scritta], aggiornata: oggi)),
+      );
+      final laStessa = find.widgetWithText(Pillola, 'Sì, è la stessa');
+      expect(laStessa, findsNothing);
+      await tocca(tester, no);
+      expect(laStessa, findsOneWidget);
+      expect(find.text('Manca la risposta: è la stessa spesa?'), findsOneWidget);
+      expect(no, findsOneWidget, reason: 'ci si può ancora ripensare');
+      await tocca(tester, si);
+      expect(laStessa, findsNothing);
+      expect(pulsante('Apri quello'), findsOneWidget);
+    });
+
+    testWidgets('correggendone uno già confermato la domanda si vede, ma non ferma', (tester) async {
+      schermo(tester, telefono);
+      final f = Fuori()
+        ..metti(confermato('primo'))
+        ..metti(confermato('tecnomat', {'numero': null, 'controlli': forse()['controlli']}));
+      await f.apre(tester, qui);
+      expect(no, findsOneWidget);
+      expect(find.text('Tocca quello che vuoi correggere'), findsOneWidget);
+      await tocca(tester, find.text('In detrazione'));
+      expect(acceso(tester, 'Conferma €\u00A084,30'), isTrue);
+      await tocca(tester, pulsante('Conferma €\u00A084,30'));
+      expect(f.server.scontrini['tecnomat']!['detrazione'], isTrue);
+      expect(f.server.richieste.where((r) => r.contains('doppione')), isEmpty);
+    });
+
+    /// Il numero, scritto in «Tutti i dati fiscali».
+    Future<void> scriviIlNumero(WidgetTester tester, String numero) async {
+      await tocca(tester, find.text('Tutti i dati fiscali'));
+      await scriviIn(tester, 'Documento n.', numero);
+      await tocca(tester, pulsante('Fatto'));
+    }
+
+    testWidgets('dopo aver corretto i dati lo si riguarda, prima di confermare', (tester) async {
+      schermo(tester, telefono);
+      final f = Fuori()
+        ..metti(confermato('primo'))
+        ..metti(tecnomat());
+      f.server.doppione = (d) => d['numero'] == '412-87'
+          ? {'chiave': 'doppione', 'esito': 'male', 'frase': 'È già registrato, il 3 gennaio', 'altro': 'primo'}
+          : ServerScontrini.mai;
+      await f.apre(tester, qui);
+      await scriviIlNumero(tester, '412-87');
+      expect(find.text('Hai cambiato dei dati: li ricontrollo quando confermi'), findsOneWidget);
+      await tocca(tester, pulsante('Conferma lo stesso'));
+      expect(f.server.corpi.single, {
+        'nome': 'Tecnomat',
+        'partita_iva': '01234567897',
+        'matricola': '99ABC012345',
+        'numero': '412-87',
+        'data': '2027-01-16',
+        'ora': '11:42',
+        'totale': 8430,
+      });
+      expect(f.server.scontrini['tecnomat']!['stato'], 'letto');
+      expect(find.text('È già registrato, il 3 gennaio'), findsNWidgets(2), reason: 'tra i controlli e in fondo');
+      expect(pulsante('Apri quello'), findsOneWidget);
+
+      await scriviIlNumero(tester, '412-81'); // era letto male
+      await tocca(tester, pulsante('Conferma lo stesso'));
+      expect(f.server.scontrini['tecnomat']!['stato'], 'confermato');
+      expect(f.server.scontrini['tecnomat']!['numero'], '412-81');
+    });
+
+    testWidgets('compilato a mano, può essere uno già registrato: la domanda arriva confermando', (tester) async {
+      schermo(tester, telefono);
+      final f = Fuori()
+        ..metti(confermato('primo'))
+        ..metti(daCompilare({'numero': null, 'matricola': null}));
+      f.server.doppione = (_) => {'chiave': 'doppione', 'esito': 'manca', 'frase': chiede, 'altro': 'primo'};
+      await f.apre(tester, qui);
+      await scriviIn(tester, 'Negozio', 'Tecnomat');
+      await tocca(tester, pulsante('Conferma €\u00A084,30'));
+      expect(find.text(manca), findsOneWidget);
+      expect(no.hitTestable(), findsOneWidget, reason: 'ci si è portati lì');
+      expect(f.server.scontrini['tecnomat']!['stato'], 'letto');
+      await tocca(tester, no);
+      await tocca(tester, pulsante('Conferma €\u00A084,30'));
+      expect(f.server.scontrini['tecnomat']!['stato'], 'confermato');
+      expect(
+        f.server.richieste.where((r) => r.contains('doppione')),
+        hasLength(1),
+        reason: 'non lo si chiede due volte',
+      );
+    });
+
+    testWidgets('se la rete manca proprio lì si legge perché, e non si perde niente', (tester) async {
+      schermo(tester, telefono);
+      final f = Fuori()..metti(tecnomat());
+      await f.apre(tester, qui);
+      await scriviIlNumero(tester, '412-81');
+      f.server.guasto = (0, '');
+      await tocca(tester, pulsante('Conferma lo stesso'));
+      expect(find.textContaining('Il Raspberry non risponde'), findsOneWidget);
+      f.server.guasto = null;
+      await tocca(tester, pulsante('Conferma lo stesso'));
+      expect(f.server.scontrini['tecnomat']!['numero'], '412-81');
+    });
+
+    testWidgets('con un server di prima, che non lo sa dire, si conferma come prima', (tester) async {
+      schermo(tester, telefono);
+      final f = Fuori()..metti(tecnomat());
+      f.server.doppione = null;
+      await f.apre(tester, qui);
+      await scriviIlNumero(tester, '412-81');
+      await tocca(tester, pulsante('Conferma lo stesso'));
+      expect(f.server.scontrini['tecnomat']!['stato'], 'confermato');
+    });
+
+    testWidgets('senza matricola e numero non si può sapere: si scrivono da lì', (tester) async {
+      const frase = 'Senza la matricola e il numero non so se è già registrato';
+      await apre(
+        tester,
+        tecnomat('tecnomat', {
+          'matricola': null,
+          'numero': null,
+          'controlli': [
+            {'chiave': 'doppione', 'esito': 'manca', 'frase': frase, 'altro': null},
+          ],
+        }),
+      );
+      expect(find.text(frase), findsOneWidget);
+      await tocca(tester, find.text('Scrivili tu'));
+      expect(find.byType(DatiPage), findsOneWidget);
+    });
+
     testWidgets('se il server se ne accorge alla conferma, la frase resta sulla pagina', (tester) async {
       final f = await apre(tester, tecnomat());
       f.metti(confermato('primo'));

@@ -197,7 +197,7 @@ class _TiAspettano extends StatelessWidget {
                 TipoAttesa.reso => context.push('/scontrino/${a.id}/spesa'),
               },
               prima: Icona(switch (a.tipo) {
-                TipoAttesa.scontrino => Icone.scontrino,
+                TipoAttesa.scontrino => a.diUnReso ? Icone.reso : Icone.scontrino,
                 TipoAttesa.scadenza => Icone.fulmine,
                 TipoAttesa.reso => Icone.reso,
               }, colore: Sistem.forte),
@@ -217,6 +217,7 @@ class _TiAspettano extends StatelessWidget {
 String fraseAttesa(Attesa a, DateTime oggi) {
   final data = a.data;
   return switch (a.tipo) {
+    TipoAttesa.scontrino when a.diUnReso => 'Scontrino di un reso, da segnare',
     TipoAttesa.scontrino => switch (a.stato) {
       StatoScontrino.daLeggere => 'Foto arrivata, la sto leggendo',
       StatoScontrino.illeggibile => 'Non si legge: rifalla, o compilalo a mano',
