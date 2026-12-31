@@ -1,5 +1,5 @@
-// Scontrini finti fotografati su sfondi di ogni specie: tavoli, tovaglie, fogli, una mano. Di ognuno si sa dove sta la carta,
-// quindi si può misurare se il taglio (lib/comune/ritaglio.dart) la trova, e se ne perde un pezzo.
+// Scontrini finti fotografati su sfondi di ogni specie: tavoli, tovaglie, fogli, una mano. Di ognuno si sa dove sta la
+// carta, quindi si può misurare se il taglio (lib/comune/ritaglio.dart) la trova, e se ne perde un pezzo.
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
@@ -31,9 +31,34 @@ class Fotografia {
 
   /// Il contorno della carta, e quello di tutto quello che c'è stampato sopra, in punti della foto.
   final List<Offset> carta, scritte;
+
+  /// Con il lato lungo di [lato] punti, facendo la media come il browser quando la rimpicciolisce.
+  (Uint8List rgba, int largo, int alto) piccola(int lato) {
+    final scala = lato / max(largo, alto), w = (largo * scala).round(), h = (alto * scala).round();
+    final su = Uint8List(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      final y0 = y * alto ~/ h, y1 = max(y0 + 1, (y + 1) * alto ~/ h);
+      for (var x = 0; x < w; x++) {
+        final x0 = x * largo ~/ w, x1 = max(x0 + 1, (x + 1) * largo ~/ w), quanti = (y1 - y0) * (x1 - x0);
+        for (var c = 0; c < 4; c++) {
+          var somma = 0;
+          for (var j = y0; j < y1; j++) {
+            for (var i = (j * largo + x0) * 4 + c; i < (j * largo + x1) * 4; i += 4) {
+              somma += rgba[i];
+            }
+          }
+          su[(y * w + x) * 4 + c] = somma ~/ quanti;
+        }
+      }
+    }
+    return (su, w, h);
+  }
 }
 
 /// [riempie]: quanta parte della foto prende in altezza; più di 1 e ne resta fuori un pezzo. [gradi]: quanto è storto.
+/// [lunga]: quante volte è più lunga che larga. [arriccia]: quanto fanno pancia i lati lunghi, con la carta larga 480.
+/// [inchiostro]: 1 è nero, meno è sbiadito. [obliqua]: quanto si stringe verso l'alto, se la foto è presa di sbieco.
+/// [mossa]: quanto è sfocata, in punti. [accanto]: ce n'è un altro vicino.
 Future<Fotografia> fotografa(
   Sfondo sfondo,
   int seme, {
@@ -41,6 +66,13 @@ Future<Fotografia> fotografa(
   double? riempie,
   bool? ombra,
   bool? piega,
+  double? lunga,
+  double arriccia = 7,
+  double inchiostro = 1,
+  double obliqua = 0,
+  double mossa = 0,
+  bool accanto = false,
+  bool fasce = false,
   int largo = 900,
   int alto = 1200,
 }) async {
@@ -51,8 +83,8 @@ Future<Fotografia> fotografa(
   _stendi(tela, foto, sfondo, caso);
 
   // La carta: larga 80 mm, lunga quanto serve. Storta, un po' sghemba, non per forza in mezzo
-  final lunga = tra(1.35, 3.4), quanto = riempie ?? tra(.55, .93);
-  final altezza = min(alto * quanto, largo * .92 * quanto / .93 * lunga), larghezza = altezza / lunga;
+  final volte = lunga ?? tra(1.35, 3.4), quanto = riempie ?? tra(.55, .93);
+  final altezza = min(alto * quanto, largo * .92 * quanto / .93 * volte), larghezza = altezza / volte;
   final storta = (gradi ?? tra(-9, 9)) * pi / 180;
   final centro = Offset(
     largo / 2 + tra(-1, 1) * max(0, (largo - larghezza) * .25),
@@ -60,14 +92,18 @@ Future<Fotografia> fotografa(
   );
   final angoli = [
     for (final (x, y) in const [(-1, -1), (1, -1), (1, 1), (-1, 1)])
-      centro + Offset(x * larghezza / 2 * tra(.95, 1.03), y * altezza / 2 * tra(.98, 1.02))._girato(storta),
+      centro +
+          Offset(
+            x * larghezza / 2 * tra(.95, 1.03) * (1 + y * obliqua),
+            y * altezza / 2 * tra(.98, 1.02),
+          )._girato(storta),
   ];
   const l = 480.0;
-  final a = l * lunga, p = proiezione(l, a, angoli);
+  final a = l * volte, p = proiezione(l, a, angoli);
   Offset dove(Offset o) => proietta(p, o);
 
   // I lati lunghi non sono mai dritti: la carta termica si arriccia
-  final pancia = tra(-7, 7), fianco = tra(-7, 7);
+  final pancia = tra(-arriccia, arriccia), fianco = tra(-arriccia, arriccia);
   final contorno = Path()
     ..lineTo(l, 0)
     ..quadraticBezierTo(l + fianco, a / 2, l, a)
@@ -75,6 +111,16 @@ Future<Fotografia> fotografa(
     ..quadraticBezierTo(pancia, a / 2, 0, 0)
     ..close();
   final tinta = Color.lerp(const Color(0xFFFCFBF8), const Color(0xFFEDEBE4), caso.nextDouble())!;
+  final nero = Color.lerp(tinta, _nero, inchiostro)!;
+  if (accanto) {
+    final via = Offset(larghezza * tra(1.05, 1.3) * (caso.nextBool() ? 1 : -1), altezza * tra(-.3, .3));
+    tela
+      ..save()
+      ..transform(_matrice(proiezione(l, a, [for (final o in angoli) o + via._girato(storta + tra(-.1, .1))])))
+      ..drawRect(Rect.fromLTWH(0, 0, l, a), Paint()..color = tinta);
+    _stampa(tela, l, a, nero, caso);
+    tela.restore();
+  }
   tela
     ..save()
     ..transform(_matrice(p))
@@ -86,7 +132,7 @@ Future<Fotografia> fotografa(
     )
     ..drawPath(contorno, Paint()..color = tinta)
     ..clipPath(contorno);
-  final fine = _stampa(tela, l, a, caso);
+  final fine = _stampa(tela, l, a, nero, caso, fasce: fasce);
   // Arrotolata in cima e in fondo, e magari piegata in quattro nel portafoglio
   tela.drawRect(
     Rect.fromLTWH(-20, 0, l + 40, a),
@@ -139,9 +185,7 @@ Future<Fotografia> fotografa(
       ),
   );
 
-  final immagine = await disegno.endRecording().toImage(largo, alto);
-  final punti = (await immagine.toByteData())!.buffer.asUint8List();
-  immagine.dispose();
+  final punti = await _scatta(disegno, largo, alto, mossa);
   _sviluppa(punti, caso, luce: tra(.72, 1.02), calda: tra(-.06, .16));
   Iterable<Offset> bordo() sync* {
     for (final m in contorno.computeMetrics()) {
@@ -157,6 +201,51 @@ Future<Fotografia> fotografa(
   ]);
 }
 
+/// Uno scontrino che è già tutta l'immagine: uscito da uno scanner, o la schermata di uno arrivato per posta.
+/// [margine]: quanto bianco ha intorno, con la carta larga 480.
+Future<Fotografia> scansiona(int seme, {double margine = 0, int largo = 720}) async {
+  final caso = Random(seme), volte = 1.35 + 2.2 * caso.nextDouble(), l = 480 + margine * 2, k = largo / l;
+  final a = 480 * volte + margine * 2, alto = (a * k).round(), disegno = PictureRecorder();
+  final tela = Canvas(disegno)
+    ..drawColor(caso.nextBool() ? const Color(0xFFFFFFFF) : const Color(0xFFF1F0EC), BlendMode.src)
+    ..scale(k)
+    ..translate(margine, margine);
+  final fine = _stampa(tela, 480, 480 * volte, _nero, caso);
+  return Fotografia(
+    await _scatta(disegno, largo, alto, 0),
+    largo,
+    alto,
+    [for (final o in Angoli.interi.punti) o.scale(largo.toDouble(), alto.toDouble())],
+    [
+      for (final o in [const Offset(26, 35), const Offset(446, 35), Offset(446, fine - 6), Offset(26, fine - 6)])
+        (o + Offset(margine, margine)) * k,
+    ],
+  );
+}
+
+/// Lo sfondo e basta: nella foto non c'è nessuno scontrino.
+Future<Fotografia> fotografaNiente(Sfondo sfondo, int seme, {int largo = 900, int alto = 1200}) async {
+  final caso = Random(seme * 100 + sfondo.index), disegno = PictureRecorder();
+  _stendi(Canvas(disegno), Size(largo.toDouble(), alto.toDouble()), sfondo, caso);
+  final punti = await _scatta(disegno, largo, alto, 0);
+  _sviluppa(punti, caso, luce: .9, calda: .05);
+  return Fotografia(punti, largo, alto, const [], const []);
+}
+
+Future<Uint8List> _scatta(PictureRecorder disegno, int largo, int alto, double mossa) async {
+  var immagine = await disegno.endRecording().toImage(largo, alto);
+  if (mossa > 0) {
+    final altro = PictureRecorder();
+    Canvas(altro)
+        .drawImage(immagine, Offset.zero, Paint()..imageFilter = ImageFilter.blur(sigmaX: mossa, sigmaY: mossa));
+    immagine.dispose();
+    immagine = await altro.endRecording().toImage(largo, alto);
+  }
+  final punti = (await immagine.toByteData())!.buffer.asUint8List();
+  immagine.dispose();
+  return punti;
+}
+
 extension on Offset {
   Offset _girato(double r) => Offset(dx * cos(r) - dy * sin(r), dx * sin(r) + dy * cos(r));
 }
@@ -168,10 +257,20 @@ Float64List _matrice(List<double> p) => Float64List.fromList([
   p[2], p[5], 0, 1,
 ]);
 
-/// Quello che c'è scritto su uno scontrino. Risponde con l'altezza a cui finisce.
-double _stampa(Canvas tela, double l, double a, Random caso) {
-  const nero = Color(0xFF2A2826), margine = 26.0;
+const _nero = Color(0xFF2A2826);
+
+/// Quello che c'è scritto su uno scontrino, con le righe tratteggiate: somigliano al bordo di un foglio, ma non lo
+/// sono. Risponde con l'altezza a cui finisce.
+double _stampa(Canvas tela, double l, double a, Color nero, Random caso, {bool fasce = false}) {
+  const margine = 26.0;
   var y = margine;
+  if (fasce) {
+    final alta = 34.0 + caso.nextInt(46);
+    for (final da in [margine / 2, a - margine / 2 - alta]) {
+      tela.drawRect(Rect.fromLTWH(margine / 2, da, l - margine, alta), Paint()..color = nero);
+    }
+    y += alta;
+  }
   void scrivi(String testo, double misura, {TextAlign verso = TextAlign.left, FontWeight peso = FontWeight.w400}) {
     final p =
         ParagraphBuilder(
@@ -189,6 +288,7 @@ double _stampa(Canvas tela, double l, double a, Random caso) {
   scrivi('P.IVA 01234567897', 15, verso: TextAlign.center);
   y += 10;
   scrivi('DOCUMENTO COMMERCIALE', 19, verso: TextAlign.center);
+  scrivi('-' * 34, 21);
   y += 6;
   const cose = [
     'COLLA PIASTR. C2',
@@ -199,13 +299,15 @@ double _stampa(Canvas tela, double l, double a, Random caso) {
     'SILICONE SANIT.',
     'VITI 4X40',
   ];
-  final fondo = a - 250;
+  final fondo = a - 306 - (fasce ? 84 : 0);
   while (y < fondo) {
     final cosa = cose[caso.nextInt(cose.length)], quanto = '${caso.nextInt(90) + 1},${caso.nextInt(90) + 10}';
     scrivi('${cosa.padRight(18)} 22%${quanto.padLeft(9)}', 21);
   }
+  scrivi('=' * 34, 21);
   y += 8;
   scrivi('TOTALE  ${caso.nextInt(300) + 10},30', 32, peso: FontWeight.w500);
+  scrivi('-' * 34, 21);
   scrivi('16-01-2027 11:42  DOC. 0412-0087', 17, verso: TextAlign.center);
   final modulo = 100 / 24;
   for (var i = 0; i < 24; i++) {

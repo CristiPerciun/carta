@@ -21,3 +21,5 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
 **I caratteri** (`assets/fonts`) sono IBM Plex Sans, IBM Plex Mono e Schibsted Grotesk, con la SIL Open Font License: i testi sono lì accanto, nei file `OFL-….txt`.
+
+**I pesi del taglio** (`lib/comune/ritaglio_voto.dart`) sono stati imparati anche da cento foto della raccolta [CORD](https://github.com/clovaai/cord) di Clova AI, con licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Qui dentro di quelle foto non c'è niente.

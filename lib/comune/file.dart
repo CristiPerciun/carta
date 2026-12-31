@@ -28,7 +28,7 @@ class FileScelto {
 
 /// Com'è andata a cercare lo scontrino nella foto.
 enum EsitoTaglio {
-  /// I quattro lati si vedono bene.
+  /// I quattro lati si vedono bene, o lo scontrino riempie già la foto.
   bene,
 
   /// Può non essere giusto: conviene guardarlo.
@@ -37,7 +37,7 @@ enum EsitoTaglio {
   /// Lo scontrino arriva al bordo della foto: può mancarne un pezzo.
   alBordo,
 
-  /// Non si trova, o riempie già la foto: è rimasta intera.
+  /// Non si trova: la foto è rimasta intera.
   intera,
 
   /// L'ha sistemato chi lo guardava.
@@ -57,14 +57,16 @@ class Taglio {
 
   final EsitoTaglio esito;
 
-  /// Gli angoli dello scontrino nella foto intera.
+  /// Gli angoli dello scontrino nella foto intera. Se è rimasta intera, dove sembra che siano: da lì si comincia a
+  /// sistemarli.
   final Angoli angoli;
 
   /// La foto intera, piccola quanto basta a guardarla, e quanto è larga rispetto all'altezza.
   final Uint8List intera;
   final double forma;
 
-  /// La stessa foto tagliata in questi altri angoli, sempre dall'originale. [ErroreFile] se non si riesce più ad aprirla.
+  /// La stessa foto tagliata in questi altri angoli, sempre dall'originale. [ErroreFile] se non si riesce più ad
+  /// aprirla.
   final Future<FileScelto> Function(Angoli angoli) rifai;
 }
 
@@ -78,8 +80,8 @@ class ErroreFile implements Exception {
   String toString() => messaggio;
 }
 
-/// Apre la fotocamera, oppure la scelta di foto e PDF. Null se si annulla; [ErroreFile] se quello scelto non va, o pesa più
-/// di [massimo]. Se è uno [scontrino] della foto resta solo lui, dritto. Va chiamata subito, dentro il tocco: se no iPhone non apre
-/// niente. Nei test si sostituisce.
+/// Apre la fotocamera, oppure la scelta di foto e PDF. Null se si annulla; [ErroreFile] se quello scelto non va, o pesa
+/// più di [massimo]. Se è uno [scontrino] della foto resta solo lui, dritto. Va chiamata subito, dentro il tocco: se no
+/// iPhone non apre niente. Nei test si sostituisce.
 typedef PrendiFile = Future<FileScelto?> Function({bool fotocamera, int massimo, bool scontrino});
 final prendiFileProvider = Provider<PrendiFile>((ref) => qui.prendiFile);

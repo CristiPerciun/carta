@@ -67,6 +67,8 @@ Mese, anni, progetti, garanzie e ricorrenti mostrano gli ultimi dati visti, e lo
 
 Sono due cose diverse, e l'app non le mescola (`lib/scontrini/scadenze.dart`). Il **reso** di quello che funziona lo permette il negozio, per i giorni che vuole lui: il servizio li conosce per i negozi più comuni e li mette da solo sullo scontrino. La **garanzia** vale solo per i difetti: per legge due anni dalla consegna, e ne risponde il negozio. La Spesa mostra in grande la scadenza che conta adesso, e finito il reso passa da sola alla garanzia. In `lib/garanzie/` ci sono le cose tenute, con lo scontrino e il libretto.
 
+Della foto di uno scontrino si tiene solo lui, dritto e preso dall'originale, così resta nitido (`lib/comune/ritaglio*.dart`). Dove sia lo dice un voto dato a decine di migliaia di riquadri possibili, con i pesi imparati da foto di scontrini veri: sul telefono, senza mandare niente a nessuno. Se non è sicuro lo dice; se non lo trova la foto resta intera; e in ogni caso «Sistema il taglio» lascia spostare gli angoli a mano. Quella intera non si conserva.
+
 Per un reso certi negozi non si accontentano dello scontrino: vogliono anche i codici del pagamento con la carta (`AUT`, `STAN`), con cui il loro terminale lo ritrova. Si leggono dalla ricevuta della carta, se la si fotografa come ultimo pezzo, o si scrivono in «Tutti i dati fiscali». Stanno nella scheda per la cassa, con data, ora e totale.
 
 ## L'accesso

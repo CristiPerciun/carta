@@ -8,6 +8,7 @@ import 'package:web/web.dart' as web;
 
 import 'file.dart';
 import 'ritaglio.dart';
+import 'ritaglio_ricerca.dart';
 
 /// Quello che manda via la scelta di prima, se è rimasta aperta: i browser più vecchi non dicono quando la si annulla.
 void Function()? _lasciaPerdere;
@@ -37,9 +38,9 @@ Future<FileScelto?> prendiFile({bool fotocamera = false, int massimo = pesoMassi
   return scelto.future.then((file) => file == null ? null : prepara(file, massimo: massimo, scontrino: scontrino));
 }
 
-/// Un PDF resta com'è, una foto diventa un JPEG dritto, piccolo e senza posizione; di quella di uno [scontrino] resta solo lui. Che cosa
-/// sia lo dice il contenuto, con le stesse regole del server (carta-sv/documenti.py): così un no si sente subito, e non quando la foto è
-/// già in viaggio.
+/// Un PDF resta com'è, una foto diventa un JPEG dritto, piccolo e senza posizione; di quella di uno [scontrino] resta
+/// solo lui. Che cosa sia lo dice il contenuto, con le stesse regole del server (carta-sv/documenti.py): così un no si
+/// sente subito, e non quando la foto è già in viaggio.
 Future<FileScelto> prepara(web.File file, {int massimo = pesoMassimo, bool scontrino = false}) async {
   if (file.size == 0) throw const ErroreFile('Questo file è vuoto.');
   final String inizio, fine;
@@ -87,8 +88,8 @@ const _latoIntera = 1400;
 /// Oltre tanti punti (una foto da 100 megapixel) aprirla potrebbe far chiudere l'app a un telefono.
 const _puntiMassimi = 100000000;
 
-/// Apre la foto, la dà a [fai] e subito dopo restituisce la memoria, senza aspettare che lo faccia il browser: su iPhone è quella che
-/// manca prima. I byte del file non passano mai di qui. Null se il browser non sa aprirla.
+/// Apre la foto, la dà a [fai] e subito dopo restituisce la memoria, senza aspettare che lo faccia il browser: su
+/// iPhone è quella che manca prima. I byte del file non passano mai di qui. Null se il browser non sa aprirla.
 Future<T?> _conLaFoto<T extends Object>(web.File file, Future<T> Function(web.HTMLImageElement foto) fai) async {
   final indirizzo = web.URL.createObjectURL(file), foto = web.HTMLImageElement();
   try {
@@ -149,8 +150,8 @@ Future<Uint8List> _jpeg(web.HTMLCanvasElement tela, double qualita) async {
   return _byte(blob);
 }
 
-/// Tutta la foto, con il lato lungo al massimo [lato]. Ridisegnandola il browser la raddrizza, e del file di prima non resta niente: né la
-/// posizione, né il modello del telefono.
+/// Tutta la foto, con il lato lungo al massimo [lato]. Ridisegnandola il browser la raddrizza, e del file di prima non
+/// resta niente: né la posizione, né il modello del telefono.
 Future<Uint8List> _intera(web.HTMLImageElement foto, int lato, double qualita) {
   final largo = foto.naturalWidth, alto = foto.naturalHeight, scala = min(1.0, lato / max(largo, alto));
   final w = max(1, (largo * scala).round()), h = max(1, (alto * scala).round());
@@ -163,18 +164,22 @@ Future<Uint8List> _intera(web.HTMLImageElement foto, int lato, double qualita) {
 Uint8List _punti(web.CanvasRenderingContext2D penna, int largo, int alto) =>
     penna.getImageData(0, 0, largo, alto).data.toDart.buffer.asUint8List();
 
+/// Un attimo alla pagina, per ridisegnarsi, in mezzo a un lavoro lungo.
+Future<void> _respiro() => Future<void>.delayed(Duration.zero);
+
 /// Lo scontrino dentro la foto, guardandola in piccolo.
-Future<Foglio?> _cercalo(web.HTMLImageElement foto) {
+Future<Foglio> _cercalo(web.HTMLImageElement foto) async {
   final scala = min(1.0, latoRicerca / max(foto.naturalWidth, foto.naturalHeight));
   final w = max(1, (foto.naturalWidth * scala).round()), h = max(1, (foto.naturalHeight * scala).round());
-  return _suTela(w, h, letta: true, (_, penna) async {
+  final punti = await _suTela(w, h, letta: true, (_, penna) async {
     penna.drawImage(foto, 0, 0, w, h);
-    return trovaFoglio(_punti(penna, w, h), w, h);
+    return _punti(penna, w, h);
   });
+  return cercaFoglio(punti, w, h, respiro: _respiro);
 }
 
-/// Solo quello che sta tra gli [angoli], raddrizzato. Si parte dalla foto com'è, e non da una rimpicciolita: uno scontrino preso da
-/// lontano resta nitido.
+/// Solo quello che sta tra gli [angoli], raddrizzato. Si parte dalla foto com'è, e non da una rimpicciolita: uno
+/// scontrino preso da lontano resta nitido.
 Future<Uint8List> _tagliata(web.HTMLImageElement foto, Angoli angoli) async {
   final largo = foto.naturalWidth, alto = foto.naturalHeight, punti = angoli.su(largo, alto);
   final m = misuraFoglio(angoli, largo, alto, _latoMassimo);
@@ -195,7 +200,7 @@ Future<Uint8List> _tagliata(web.HTMLImageElement foto, Angoli angoli) async {
     const allaVolta = 200;
     for (var da = 0; da < m.alto; da += allaVolta) {
       stendi(pezzo, w, h, p, dentro, m.largo, daRiga: da, aRiga: min(m.alto, da + allaVolta));
-      await Future<void>.delayed(Duration.zero); // un attimo alla pagina, per ridisegnarsi
+      await _respiro();
     }
     penna.putImageData(su, 0, 0);
     return _jpeg(tela, .85);
@@ -204,7 +209,15 @@ Future<Uint8List> _tagliata(web.HTMLImageElement foto, Angoli angoli) async {
 
 /// La foto di uno scontrino: se si trova resta solo lui. Null se il browser non sa aprirla.
 Future<FileScelto?> _scontrino(web.File file) => _conLaFoto(file, (foto) async {
-  final trovato = await _cercalo(foto);
+  // Tagliarla è un di più: se qualcosa va storto, e su un telefono può essere la memoria, la foto si salva intera
+  Foglio? foglio;
+  Uint8List? tagliata;
+  try {
+    foglio = await _cercalo(foto);
+    if (foglio.trovato && foglio.angoli != Angoli.interi) tagliata = await _tagliata(foto, foglio.angoli);
+  } catch (_) {
+    foglio = null;
+  }
   final forma = foto.naturalWidth / foto.naturalHeight, intera = await _intera(foto, _latoIntera, .7);
   FileScelto pronta(Uint8List byte, EsitoTaglio esito, Angoli angoli) => FileScelto(
     byte: byte,
@@ -222,16 +235,15 @@ Future<FileScelto?> _scontrino(web.File file) => _conLaFoto(file, (foto) async {
       },
     ),
   );
-  if (trovato == null) {
-    return pronta(await _intera(foto, _latoMassimo, .8), EsitoTaglio.intera, Angoli.interi);
-  }
   return pronta(
-    await _tagliata(foto, trovato.angoli),
-    trovato.alBordo
+    tagliata ?? await _intera(foto, _latoMassimo, .8),
+    foglio == null || !foglio.trovato
+        ? EsitoTaglio.intera
+        : foglio.alBordo
         ? EsitoTaglio.alBordo
-        : trovato.sicuro < .75
+        : foglio.sicuro < .8
         ? EsitoTaglio.forse
         : EsitoTaglio.bene,
-    trovato.angoli,
+    foglio?.angoli ?? Angoli.interi,
   );
 });
