@@ -53,10 +53,10 @@ class _ScattaPageState extends ConsumerState<ScattaPage> {
   Widget build(BuildContext context) {
     final adesso = ref.watch(scattoProvider), s = _salvato ?? adesso;
     final avvio = ref.watch(avvioProvider).value;
-    final quanti = s.pezzi.length;
+    final quanti = s.pezzi.length, reso = s.originale != null;
     final (frase, daGuardare) = _comeVa(s.pezzi);
     return Cornice(
-      titolo: 'Scontrino',
+      titolo: reso ? 'Scontrino del reso' : 'Scontrino',
       onSalva: _vaBene,
       messaggio: s.errore ?? (s.inArrivo ? 'Preparo la foto…' : frase),
       allarme: s.errore != null || daGuardare && !s.inArrivo,
@@ -65,6 +65,7 @@ class _ScattaPageState extends ConsumerState<ScattaPage> {
           ? _Inizio(
               inArrivo: s.inArrivo,
               errore: s.errore,
+              reso: reso,
               onPrendi: (fotocamera) => _scatto.prendi(fotocamera: fotocamera),
             )
           : Column(
@@ -79,7 +80,8 @@ class _ScattaPageState extends ConsumerState<ScattaPage> {
                       ? Pulsante('Aggiungi un pezzo', primario: false, onTap: _salvo ? null : () => _aggiungi(s))
                       : Pulsante('Togli questo', primario: false, onTap: _salvo ? null : () => _scatto.togli(s.scelto)),
                 ),
-                if (avvio != null) ...[
+                // Di un reso è quello dello scontrino originale
+                if (avvio != null && !reso) ...[
                   const Titoletto('Progetto', sopra: 14),
                   SceltaProgetto(scelto: s.progetto, onScelto: _scatto.scegliProgetto),
                 ],
@@ -149,10 +151,13 @@ bool _daGuardare(Taglio? taglio, {required bool primo, required bool ultimo}) {
 
 /// Senza ancora una foto: come farla bene, e le due strade.
 class _Inizio extends StatelessWidget {
-  const _Inizio({required this.inArrivo, required this.errore, required this.onPrendi});
+  const _Inizio({required this.inArrivo, required this.errore, required this.reso, required this.onPrendi});
 
   final bool inArrivo;
   final String? errore;
+
+  /// Vero se è lo scontrino di un reso: la ricevuta della carta non c'entra.
+  final bool reso;
   final void Function(bool fotocamera) onPrendi;
 
   @override
@@ -166,8 +171,9 @@ class _Inizio extends StatelessWidget {
               (inArrivo
                   ? 'Preparo la foto…'
                   : "Inquadralo tutto, dritto e con una buona luce. Se è lungo fotografalo a pezzi, dall'alto in basso: "
-                        'fino a quattro. Se hai pagato con la carta, come ultimo pezzo fotografa la ricevuta della carta: '
-                        'per un reso certi negozi vogliono anche quella.'),
+                        'fino a quattro.'
+                        '${reso ? '' : ' Se hai pagato con la carta, come ultimo pezzo fotografa la ricevuta della carta: '
+                                  'per un reso certi negozi vogliono anche quella.'}'),
           style: Stile.testo(14, colore: errore == null ? Sistem.medio : Sistem.forte),
         ),
       ),

@@ -464,6 +464,7 @@ void main() {
       progetto: 'p',
       modificato: 1800000000000,
       alPostoDi: 'x',
+      originale: 'y',
       arrivati: {2, 1},
       partito: true,
       errore: 'No',
@@ -471,7 +472,7 @@ void main() {
     );
     final letta = FotoInCoda.daJson(jsonDecode(jsonEncode(f)) as Map<String, dynamic>);
     expect(jsonEncode(letta), jsonEncode(f));
-    expect((letta.manca, letta.inViaggio), (null, false));
+    expect((letta.manca, letta.inViaggio, letta.con(arrivati: {2}).originale), (null, false, 'y'));
     expect(f.con(arrivati: {2}).manca, 1);
   });
 }

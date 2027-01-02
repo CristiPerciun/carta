@@ -40,6 +40,13 @@ class ServerScontrini {
   Json Function(Json documento)? doppione = (_) => mai;
   static const mai = {'chiave': 'doppione', 'esito': 'bene', 'frase': 'Mai registrato prima', 'altro': null};
 
+  /// Che cosa trova «Cerca», e le cifre che si leggono nella foto di un codice a barre. Null: non si legge.
+  Json Function(String q)? cerca;
+  String? codice;
+
+  /// Le garanzie tenute. Null: non risponde.
+  List<Json>? garanzie;
+
   /// Se c'è, ogni richiesta fallisce così: 400 con la frase, 500, o niente (0).
   (int, String)? guasto;
 
@@ -63,6 +70,17 @@ class ServerScontrini {
       _togliSpesa(p[1]);
       return _json({'ok': true});
     }
+    if (p.first == 'cerca') {
+      richieste.add('${r.method} $dove${r.url.hasQuery ? '?${r.url.query}' : ''}');
+      if (r.method == 'GET') {
+        const niente = {'risultati': <Json>[], 'altri': 0, 'garanzie': <Json>[], 'da_controllare': <Json>[]};
+        return _json({...niente, ...?cerca?.call(r.url.queryParameters['q'] ?? '')});
+      }
+      return codice == null
+          ? _no('Il codice a barre non si legge: fotografalo da vicino e a fuoco, o scrivi i numeri')
+          : _json({'codice': codice!});
+    }
+    if (dove == '/garanzie' && garanzie != null) return _json({'garanzie': garanzie!});
     if (p.first != 'scontrini') return null;
     richieste.add('${r.method} $dove');
     final id = p[1];
@@ -82,6 +100,7 @@ class ServerScontrini {
         final dice => _json({'controllo': dice(corpo)}),
       },
       ('POST', 'leggi') => _leggi(id),
+      ('PUT', 'reso') when p.length > 3 => _resoDiUnaSpesa(id, p[3], corpo),
       ('PUT', 'reso') => _json(s..['reso_chiuso'] = corpo['chiuso']),
       ('PUT', 'rimborsi') => _rimborsa(id, p[3], corpo),
       _ => null,
@@ -100,6 +119,7 @@ class ServerScontrini {
         'progetto': cE ? progetto : null,
         'modificato': corpo['modificato'],
         'attesi': corpo['pezzi'],
+        'originale': ?corpo['originale'],
       }),
     );
   }
@@ -164,8 +184,65 @@ class ServerScontrini {
         for (final x in s['spese'] as List<dynamic>)
           if (!via.contains((x as Json)['id'])) x,
       ];
+      _raccontaResi(s);
+    }
+    // Il foglio del reso torna ad aspettare
+    for (final foglio in scontrini.values) {
+      if (via.contains(foglio['rimborso'])) {
+        foglio
+          ..addAll({'stato': 'illeggibile', 'reso': foglio['reso_prima']})
+          ..remove('rimborso');
+      }
     }
   }
+
+  /// Ogni reso con i suoi articoli e la sua foto: di uno scontrino diviso i rimborsi sono due, e il reso è uno.
+  void _raccontaResi(Json s) {
+    final resi = <String, Json>{};
+    for (final x in s['spese'] as List<dynamic>) {
+      final rimborso = x as Json;
+      if (rimborso['rimborso_di'] == null) continue;
+      final id = rimborso['id'] as String, di = id.replaceFirst(RegExp(r'-2$'), '');
+      final reso = resi.putIfAbsent(
+        di,
+        () => {
+          'data': rimborso['data'],
+          'importo': 0,
+          'spese': <String>[],
+          'righe': <Json>[],
+          'foto': [
+            for (final f in scontrini.values)
+              if (f['rimborso'] == di)
+                for (final x in f['foto'] as List<dynamic>) (x as Json)['id'],
+          ],
+        },
+      );
+      reso['importo'] = (reso['importo'] as int) - (rimborso['importo'] as int);
+      (reso['spese'] as List<String>).add(id);
+      (reso['righe'] as List<Json>).addAll([
+        for (final r in ((s['resi_segnati'] as Json? ?? const {})[id] as Map<int, int>? ?? const <int, int>{}).entries)
+          {'riga': r.key, 'quantita': r.value},
+      ]);
+    }
+    s['resi'] = resi.values.toList();
+  }
+
+  http.Response _resoDiUnaSpesa(String id, String rimborso, Json corpo) {
+    final foglio = scontrini[id]!, origine = spese[corpo['spesa']];
+    if (origine == null) return _no("La spesa da rimborsare non c'è più");
+    spese[rimborso] = {...origine, 'id': rimborso, 'importo': -(corpo['importo'] as int), 'rimborso_di': origine['id']};
+    _segna(foglio, rimborso, null);
+    return _json({
+      'spese': [spese[rimborso], origine],
+    });
+  }
+
+  void _segna(Json foglio, String rimborso, String? dove) => foglio.addAll({
+    'stato': 'scartato',
+    'rimborso': rimborso,
+    'reso_prima': foglio['reso'],
+    'reso': {'segnato': dove, 'acquisti': <Json>[]},
+  });
 
   static List<Json> _articoli(Json s) => [for (final a in s['articoli'] as List<dynamic>) a as Json];
 
@@ -314,12 +391,8 @@ class ServerScontrini {
     for (final a in articoli) {
       a['resi'] = (a['resi'] as int) + (righe[a['riga']] ?? 0);
     }
-    if (scontrini[corpo['da']] case final foglio?) {
-      foglio.addAll({
-        'stato': 'scartato',
-        'reso': {'segnato': id, 'acquisti': <Json>[]},
-      });
-    }
+    if (scontrini[corpo['da']] case final foglio?) _segna(foglio, rimborso, id);
+    _raccontaResi(s);
     return _json({'scontrino': s, 'spese': s['spese']});
   }
 
@@ -360,6 +433,7 @@ Json scontrino(String id, [Json campi = const {}]) => {
   'articoli': <Json>[],
   'foto': <Json>[],
   'controlli': <Json>[],
+  'resi': <Json>[],
   'spese': <Json>[],
   ...campi,
 };
@@ -371,6 +445,7 @@ Json articolo(
   int quantita = 1000,
   int? prezzo,
   String? dubbio,
+  String? codice,
   int resi = 0,
 }) => {
   'riga': riga,
@@ -380,6 +455,7 @@ Json articolo(
   'sconto': 0,
   'importo': importo,
   'iva': '22',
+  'codice': codice,
   'spesa': null,
   'resi': resi,
   'dubbio': dubbio,

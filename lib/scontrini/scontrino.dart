@@ -45,6 +45,39 @@ class Controllo {
   final String? altro;
 }
 
+/// Come si sa di quale scontrino è un reso: lo si è fotografato partendo da lui, il suo numero è stampato sul reso, o è il solo
+/// con quegli articoli quel giorno.
+enum PerChe { scelto, numero, articoli }
+
+/// Un articolo di uno scontrino che è scritto anche su quello del reso.
+@immutable
+class RigaResa {
+  const RigaResa({
+    required this.riga,
+    required this.descrizione,
+    required this.quantita,
+    required this.di,
+    required this.importo,
+  });
+
+  factory RigaResa.daJson(Map<String, dynamic> j) => RigaResa(
+    riga: j['riga'] as int,
+    descrizione: j['descrizione'] as String,
+    quantita: j['quantita'] as int,
+    di: j['di'] as int,
+    importo: j['importo'] as int,
+  );
+
+  final int riga;
+  final String descrizione;
+
+  /// Quanti se ne sono resi, e di quanti che erano, in millesimi.
+  final int quantita, di;
+
+  /// Quanto è tornato indietro.
+  final int importo;
+}
+
 /// Uno scontrino d'acquisto da cui può venire un reso, e che cosa di lui è tornato indietro.
 @immutable
 class Acquisto {
@@ -57,7 +90,9 @@ class Acquisto {
     this.numero,
     this.totale,
     this.sicuro = false,
-    this.righe = const {},
+    this.perChe,
+    this.progetto,
+    this.rese = const [],
     this.nonCiSono = const [],
     this.giaResi = const [],
   });
@@ -77,10 +112,9 @@ class Acquisto {
       numero: Scontrino._testo(j['numero']),
       totale: j['totale'] as int?,
       sicuro: j['sicuro'] as bool? ?? false,
-      righe: {
-        for (final r in j['righe'] as List<dynamic>? ?? const [])
-          (r as Map<String, dynamic>)['riga'] as int: r['quantita'] as int,
-      },
+      perChe: PerChe.values.asNameMap()[j['perche']],
+      progetto: j['progetto'] as String?,
+      rese: [for (final r in j['righe'] as List<dynamic>? ?? const []) RigaResa.daJson(r as Map<String, dynamic>)],
       nonCiSono: quali(false),
       giaResi: quali(true),
     );
@@ -94,31 +128,142 @@ class Acquisto {
   final DateTime? data;
   final int? totale;
 
-  /// Vero se il suo numero è stampato sullo scontrino del reso.
+  /// Vero se è proprio lui, e come si sa.
   final bool sicuro;
+  final PerChe? perChe;
 
-  /// Quanti pezzi di ogni suo articolo sono scritti sul reso, in millesimi.
-  final Map<int, int> righe;
+  /// L'id del progetto dove sta quello che si è reso. Null se non ce l'ha, o se sono due.
+  final String? progetto;
+
+  /// I suoi articoli scritti sul reso.
+  final List<RigaResa> rese;
+
+  /// Quanti pezzi di ognuno, in millesimi.
+  Map<int, int> get righe => {for (final r in rese) r.riga: r.quantita};
 
   /// Quello che c'è scritto sul reso e qui no, o risulta già reso.
   final List<String> nonCiSono, giaResi;
 }
 
+/// Una spesa dello stesso negozio dove può stare quello che si è reso, se il suo scontrino non si trova.
+@immutable
+class SpesaPossibile {
+  const SpesaPossibile({
+    required this.id,
+    required this.data,
+    required this.descrizione,
+    required this.importo,
+    this.progetto,
+    this.scontrino,
+  });
+
+  factory SpesaPossibile.daJson(Map<String, dynamic> j) => SpesaPossibile(
+    id: j['id'] as String,
+    data: daIso(j['data'] as String),
+    descrizione: j['descrizione'] as String,
+    importo: j['importo'] as int,
+    progetto: j['progetto'] as String?,
+    scontrino: j['scontrino'] as String?,
+  );
+
+  final String id, descrizione;
+  final DateTime data;
+  final int importo;
+
+  /// L'id del progetto, e quello dello scontrino se ne ha uno.
+  final String? progetto, scontrino;
+}
+
 /// Quello che si sa dello scontrino che il negozio dà quando si rende qualcosa.
 @immutable
 class Reso {
-  const Reso({this.segnato, this.acquisti = const []});
+  const Reso({
+    this.segnato,
+    this.acquisti = const [],
+    this.spese = const [],
+    this.dataOriginale,
+    this.cassaOriginale,
+    this.numeroOriginale,
+  });
 
-  factory Reso.daJson(Map<String, dynamic> j) => Reso(
-    segnato: j['segnato'] as String?,
-    acquisti: [for (final a in j['acquisti'] as List<dynamic>? ?? const []) Acquisto.daJson(a as Map<String, dynamic>)],
-  );
+  factory Reso.daJson(Map<String, dynamic> j) {
+    final stampato = j['stampato'] as Map<String, dynamic>? ?? const {};
+    List<T> elenco<T>(String chiave, T Function(Map<String, dynamic>) leggi) => [
+      for (final x in j[chiave] as List<dynamic>? ?? const []) leggi(x as Map<String, dynamic>),
+    ];
+    return Reso(
+      segnato: j['segnato'] as String?,
+      acquisti: elenco('acquisti', Acquisto.daJson),
+      spese: elenco('spese', SpesaPossibile.daJson),
+      dataOriginale: Scontrino._data(stampato['data']),
+      cassaOriginale: Scontrino._testo(stampato['cassa']),
+      numeroOriginale: Scontrino._testo(stampato['numero']),
+    );
+  }
 
   /// L'id dello scontrino d'acquisto dove è già segnato.
   final String? segnato;
 
   /// Quelli da cui può venire, dal più probabile.
   final List<Acquisto> acquisti;
+
+  /// Le spese dello stesso negozio dove può stare, se non è nessuno di quelli.
+  final List<SpesaPossibile> spese;
+
+  /// Che cosa dice il reso del suo scontrino originale: il giorno, la cassa e il numero, se sono stampati.
+  final DateTime? dataOriginale;
+  final String? cassaOriginale, numeroOriginale;
+}
+
+/// Una volta che si è reso qualcosa di uno scontrino.
+@immutable
+class ResoFatto {
+  const ResoFatto({
+    required this.data,
+    required this.importo,
+    required this.spese,
+    this.righe = const {},
+    this.foto = const [],
+  });
+
+  factory ResoFatto.daJson(Map<String, dynamic> j) => ResoFatto(
+    data: daIso(j['data'] as String),
+    importo: j['importo'] as int,
+    spese: [for (final s in j['spese'] as List<dynamic>) s as String],
+    righe: {
+      for (final r in j['righe'] as List<dynamic>? ?? const [])
+        (r as Map<String, dynamic>)['riga'] as int: r['quantita'] as int,
+    },
+    foto: [for (final f in j['foto'] as List<dynamic>? ?? const []) f as String],
+  );
+
+  final DateTime data;
+
+  /// Quanto è tornato indietro, senza il meno.
+  final int importo;
+
+  /// Gli id dei rimborsi che ne sono nati: due, se lo scontrino è diviso tra due progetti.
+  final List<String> spese;
+
+  /// Quanti pezzi di ogni articolo, in millesimi. Vuoto se non si è detto quali.
+  final Map<int, int> righe;
+
+  /// Gli id delle foto dello scontrino del reso, che sono anche tra i documenti.
+  final List<String> foto;
+}
+
+/// Il codice a barre stampato in fondo allo scontrino, da ridisegnare per la cassa.
+@immutable
+class InFondo {
+  const InFondo({required this.moduli, required this.testo});
+
+  factory InFondo.daJson(Map<String, dynamic> j) => InFondo(moduli: j['moduli'] as String, testo: j['testo'] as String);
+
+  /// Le sue righe da sinistra, larghe uguali: 1 nera, 0 bianca.
+  final String moduli;
+
+  /// Quello che si scrive sotto.
+  final String testo;
 }
 
 @immutable
@@ -149,6 +294,7 @@ class Articolo {
     this.sconto = 0,
     required this.importo,
     this.iva,
+    this.codice,
     this.resi = 0,
     this.dubbio,
     this.parte = 0,
@@ -163,6 +309,7 @@ class Articolo {
     sconto: j['sconto'] as int? ?? 0,
     importo: j['importo'] as int? ?? 0,
     iva: j['iva'] as String?,
+    codice: j['codice'] as String?,
     resi: j['resi'] as int? ?? 0,
     dubbio: j['dubbio'] as String?,
     parte: switch (parti.indexOf(j['spesa'] as String? ?? '')) {
@@ -183,6 +330,9 @@ class Articolo {
   /// Di tutta la riga, già scontato.
   final int importo;
   final String? iva;
+
+  /// Le cifre del suo codice a barre, se erano stampate.
+  final String? codice;
 
   /// Quanti ne sono già stati resi, in millesimi.
   final int resi;
@@ -212,6 +362,7 @@ class Articolo {
     sconto: sconto ?? this.sconto,
     importo: importo ?? this.importo,
     iva: iva,
+    codice: codice,
     resi: resi,
     dubbio: dubbio == null ? this.dubbio : dubbio(),
     parte: parte ?? this.parte,
@@ -226,6 +377,7 @@ class Articolo {
     'sconto': sconto,
     'importo': importo,
     'iva': iva,
+    'codice': codice,
     'parte': parte,
   };
 }
@@ -290,7 +442,9 @@ class Scontrino {
     this.foto = const [],
     this.documenti = const [],
     this.controlli = const [],
+    this.barre,
     this.reso,
+    this.resi = const [],
     this.spese = const [],
   });
 
@@ -336,7 +490,15 @@ class Scontrino {
       foto: elenco('foto', FotoScontrino.daJson),
       documenti: elenco('documenti', Documento.daJson),
       controlli: elenco('controlli', Controllo.daJson),
+      barre: j['barre'] is Map<String, dynamic> ? InFondo.daJson(j['barre'] as Map<String, dynamic>) : null,
       reso: j['reso'] is Map<String, dynamic> ? Reso.daJson(j['reso'] as Map<String, dynamic>) : null,
+      // Uno messo da parte sul telefono da una versione di prima non li ha: si sa solo quanto è tornato indietro, e quando
+      resi: j['resi'] is List<dynamic>
+          ? elenco('resi', ResoFatto.daJson)
+          : [
+              for (final s in spese.reversed)
+                if (s.rimborsoDi != null) ResoFatto(data: s.data, importo: -s.importo, spese: [s.id]),
+            ],
       spese: spese,
     );
   }
@@ -392,8 +554,14 @@ class Scontrino {
   final List<Documento> documenti;
   final List<Controllo> controlli;
 
+  /// Il codice a barre che c'è in fondo, se nella foto si vede: con quello la cassa lo ritrova.
+  final InFondo? barre;
+
   /// Se non è un acquisto ma lo scontrino di un reso, di che cosa.
   final Reso? reso;
+
+  /// Quello che si è reso, una volta per volta, dalla prima.
+  final List<ResoFatto> resi;
 
   /// Quelle nate da qui, rimborsi compresi. Vuoto finché non è confermato.
   final List<Spesa> spese;
@@ -461,7 +629,9 @@ class Scontrino {
     foto: foto,
     documenti: documenti,
     controlli: controlli,
+    barre: barre,
     reso: reso,
+    resi: resi,
     spese: spese,
   );
 

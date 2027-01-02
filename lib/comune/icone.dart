@@ -44,6 +44,11 @@ enum Icone {
     '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
   ),
   scegli('<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>'),
+  barre(
+    '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>'
+    '<path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>'
+    '<path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/>',
+  ),
   chiudi('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   indietro('<path d="m15 18-6-6 6-6"/>'),
   avanti('<path d="m9 18 6-6-6-6"/>'),

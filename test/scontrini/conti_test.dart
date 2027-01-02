@@ -157,7 +157,7 @@ void main() {
       });
       expect((corpo['progetto'], corpo['modificato']), ('garage', 1800000000001));
       expect(((corpo['articoli'] as List<dynamic>).first as Json).keys.toSet(), {
-        'riga', 'descrizione', 'quantita', 'prezzo', 'sconto', 'importo', 'iva', 'parte', //
+        'riga', 'descrizione', 'quantita', 'prezzo', 'sconto', 'importo', 'iva', 'codice', 'parte', //
       });
     });
 

@@ -71,7 +71,9 @@ Della foto di uno scontrino si tiene solo lui, dritto e preso dall'originale, co
 
 Per un reso certi negozi non si accontentano dello scontrino: vogliono anche i codici del pagamento con la carta (`AUT`, `STAN`), con cui il loro terminale lo ritrova. Si leggono dalla ricevuta della carta, se la si fotografa come ultimo pezzo, o si scrivono in «Tutti i dati fiscali». Stanno nella scheda per la cassa, con data, ora e totale.
 
-Lo scontrino che il negozio dà quando si rende qualcosa si fotografa come gli altri (`lib/scontrini/reso_page.dart`): l'app trova quello d'acquisto e propone gli articoli resi, da confermare. Per tutto il resto quello vale ancora.
+Lo scontrino che il negozio dà quando si rende qualcosa si fotografa come gli altri (`lib/scontrini/reso_page.dart`): l'app trova da sola quello originale, e resta da confermare. Da lì in poi c'è solo l'originale, che dice quanto è costato davvero, che cosa ne resta e che cosa si è reso (`lib/scontrini/spesa_page.dart`). Se l'app non è sicura, la stessa pagina chiede quale è; se manca, di fotografarlo.
+
+Con un prodotto in mano se ne fotografa il codice a barre, da «Cerca», e si arriva al suo scontrino: quanto è costato, fino a quando si può rendere, e la scheda per la cassa. Funziona con i negozi che quel codice lo stampano accanto a ogni articolo. Nella scheda c'è anche il codice a barre dello scontrino stesso, se era in fondo, ridisegnato per essere letto dallo schermo.
 
 Lo stesso scontrino non entra due volte. A dire quale è sono la matricola del registratore e il numero, cioè la chiusura fiscale e il progressivo, comunque siano scritti. Se uno dei due manca o si legge male, ma il resto è uguale, l'app chiede «È lo stesso scontrino?»; e se si corregge qualcosa lo riguarda prima di confermare.
 

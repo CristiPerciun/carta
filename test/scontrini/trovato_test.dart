@@ -119,6 +119,7 @@ void main() {
     await tester.drag(find.byType(SpesaPage), const Offset(0, 3000));
     await assesta(tester);
     await tocca(tester, find.text('Ho reso qualcosa'));
+    await tocca(tester, find.text("Non ce l'ho, scelgo gli articoli"));
     expect(find.textContaining('Cercavi', skipOffstage: false), findsNothing);
   });
 

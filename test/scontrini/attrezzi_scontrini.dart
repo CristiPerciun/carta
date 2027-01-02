@@ -25,6 +25,12 @@ export 'package:flutter_riverpod/flutter_riverpod.dart';
 export '../schermate/attrezzi.dart' hide spesa;
 export 'server_scontrini.dart' hide scontrino;
 
+/// «Ho reso qualcosa», e il negozio non ha dato niente da fotografare: gli articoli si scelgono a mano.
+Future<void> rendeAMano(WidgetTester tester, [String tasto = 'Ho reso qualcosa']) async {
+  await tocca(tester, find.text(tasto));
+  await tocca(tester, find.text("Non ce l'ho, scelgo gli articoli"));
+}
+
 /// Il telefono non ha più spazio, finché non lo si dice.
 class DepositoPieno extends DepositoMemoria {
   var pieno = true;

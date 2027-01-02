@@ -114,8 +114,8 @@ class ApiCarta {
       _conAccesso((token) => _rete.chiama(metodo, '/carta/api$percorso', token: token, corpo: corpo));
 
   /// Manda una foto o un PDF com'è.
-  Future<Map<String, dynamic>> mandaFile(String percorso, Uint8List file) =>
-      _conAccesso((token) => _rete.chiama('PUT', '/carta/api$percorso', token: token, file: file));
+  Future<Map<String, dynamic>> mandaFile(String percorso, Uint8List file, {String metodo = 'PUT'}) =>
+      _conAccesso((token) => _rete.chiama(metodo, '/carta/api$percorso', token: token, file: file));
 
   /// Il contenuto di una foto, di un documento o di uno zip.
   Future<Uint8List> scarica(String percorso) =>

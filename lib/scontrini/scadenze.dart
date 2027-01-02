@@ -90,7 +90,7 @@ class Scadenze extends StatelessWidget {
         : giorni < 0
         ? ('Il reso era possibile fino ${alGiorno(entro!, oggi)}', null)
         : switch (staccaGiorno(alGiorno(entro!, oggi))) {
-            (final prima, final giorno) => ('Puoi rendere fino $prima', giorno),
+            (final prima, final giorno) => ('Puoi rendere ${s.resi.isEmpty ? '' : 'il resto '}fino $prima', giorno),
           };
     final lascia = aperto && !rendendo;
     return Padding(

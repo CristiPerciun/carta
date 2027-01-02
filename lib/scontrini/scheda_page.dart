@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -137,10 +139,13 @@ class _Dati extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: Text(
-            'Con questi dati la cassa ritrova lo scontrino.',
+            s.barre == null
+                ? 'Con questi dati la cassa ritrova lo scontrino.'
+                : 'Fai leggere questo codice, o detta i numeri.',
             style: Stile.testo(16, colore: Sistem.n800, alto: 1.45),
           ),
         ),
+        if (s.barre case final barre?) ...[CodiceABarre(barre), const SizedBox(height: 16)],
         _Riga(filo: const BorderSide(color: Sistem.n900, width: 2), [
           _Dato(
             'Documento n.',
@@ -187,6 +192,60 @@ class _Dati extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Il codice a barre stampato in fondo allo scontrino, grande quanto la pagina: la cassa lo legge dallo schermo come dalla carta.
+class CodiceABarre extends StatelessWidget {
+  const CodiceABarre(this.barre, {super.key});
+
+  final InFondo barre;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    image: true,
+    label: 'Il codice a barre dello scontrino: ${barre.testo}',
+    child: ExcludeSemantics(
+      child: Column(
+        children: [
+          SizedBox(
+            height: 104,
+            width: double.infinity,
+            child: CustomPaint(painter: _Righe(barre.moduli, punti: MediaQuery.devicePixelRatioOf(context))),
+          ),
+          const SizedBox(height: 6),
+          SuUnaRiga(barre.testo, stile: Stile.numeri(15, colore: Sistem.n900)),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Righe extends CustomPainter {
+  const _Righe(this.moduli, {required this.punti});
+
+  final String moduli;
+
+  /// Quanti punti dello schermo fa uno dei nostri. Ogni riga ne prende un numero intero: con i bordi sfumati non si leggerebbe.
+  final double punti;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final larga = max(1, (size.width * punti / moduli.length).floor()) / punti;
+    final da = ((size.width - larga * moduli.length) / 2 * punti).round() / punti;
+    final nero = Paint()
+      ..color = Colors.black
+      ..isAntiAlias = false;
+    for (var i = 0; i < moduli.length; i++) {
+      final inizio = i;
+      while (i < moduli.length && moduli[i] == '1') {
+        i++;
+      }
+      if (i > inizio) canvas.drawRect(Rect.fromLTWH(da + inizio * larga, 0, (i - inizio) * larga, size.height), nero);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Righe prima) => prima.moduli != moduli || prima.punti != punti;
 }
 
 class _Riga extends StatelessWidget {

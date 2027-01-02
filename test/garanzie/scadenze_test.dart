@@ -6,6 +6,7 @@ import 'package:carta/scontrini/spesa_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../scontrini/attrezzi_scontrini.dart' show rendeAMano;
 import '../scontrini/server_scontrini.dart' show Json;
 import 'server_garanzie.dart';
 
@@ -178,13 +179,13 @@ void main() {
     schermo(tester, telefono);
     final s = colTrapano(data: '2026-12-09');
     await apre(tester, s);
-    await tocca(tester, find.text('Ho reso qualcosa lo stesso'));
+    await rendeAMano(tester, 'Ho reso qualcosa lo stesso');
     expect(find.text('Che cosa hai reso?'), findsOneWidget);
     expect(pulsante('Annulla'), findsOneWidget);
     await tocca(tester, find.text('Trapano avvitatore 18 V'));
     await tocca(tester, pulsante('Segna il rimborso di €\u00A0129,00'));
     expect(find.text('In garanzia fino al'), findsOneWidget, reason: 'le punte ci sono ancora');
-    await tocca(tester, find.text('Ho reso qualcosa lo stesso'));
+    await rendeAMano(tester, 'Ho reso qualcosa lo stesso');
     await tocca(tester, find.text('Punte per legno, 8 pezzi'));
     await tocca(tester, pulsante('Segna il rimborso di €\u00A014,90'));
     expect(find.text('Hai reso tutto'), findsOneWidget);
@@ -201,7 +202,7 @@ void main() {
       schermo(tester, telefono);
       final s = conDue();
       await apre(tester, s);
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Trapano avvitatore 18 V'));
       await tocca(tester, pulsante('Segna il rimborso di €\u00A0129,00'));
       expect(find.text('Hai reso «Trapano»: la sua garanzia non serve più.'), findsOneWidget);
@@ -215,7 +216,7 @@ void main() {
       schermo(tester, telefono);
       final s = conDue();
       await apre(tester, s);
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Trapano avvitatore 18 V'));
       await tocca(tester, find.text('Punte per legno, 8 pezzi').first);
       await tocca(tester, pulsante('Segna il rimborso di €\u00A0143,90'));
@@ -230,7 +231,7 @@ void main() {
       schermo(tester, telefono);
       final s = conDue()..garanzie.remove('t');
       await apre(tester, s);
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Trapano avvitatore 18 V'));
       await tocca(tester, pulsante('Segna il rimborso di €\u00A0129,00'));
       expect(find.textContaining('Togli anche'), findsNothing);
@@ -240,7 +241,7 @@ void main() {
       schermo(tester, telefono);
       final s = conDue();
       await apre(tester, s);
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Trapano avvitatore 18 V'));
       await tocca(tester, pulsante('Segna il rimborso di €\u00A0129,00'));
       s.server.guastoScritture = Guasto.spento;

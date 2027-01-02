@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../comune/euro.dart';
+import '../comune/eventi.dart';
+import '../comune/file.dart';
+import '../comune/giorno.dart';
 import '../comune/icone.dart';
 import '../comune/oggi.dart';
 import '../comune/parole.dart';
@@ -16,12 +19,19 @@ import '../comune/tema.dart';
 import '../garanzie/frasi.dart';
 import '../garanzie/garanzia.dart';
 import '../garanzie/garanzie.dart';
+import '../garanzie/pezzi.dart';
+import '../garanzie/resa.dart';
+import '../mese/riquadri.dart';
 import '../ricorrenti/frasi.dart' show alDi;
+import '../scontrini/conti.dart' show quantita;
+import '../scontrini/parti_scontrino.dart' show DuePulsanti;
+import '../scontrini/scontrino_aperto.dart';
 import '../spese/apri.dart';
 import '../spese/cornice.dart';
 import 'cerca.dart';
 
-/// Un campo solo: il negozio, quello che si è comprato, un importo, un mese, un progetto.
+/// Un campo solo: il negozio, quello che si è comprato, un importo, un mese, un progetto. Con un prodotto in mano se ne fotografa il
+/// codice a barre, e si arriva al suo scontrino.
 class CercaPage extends ConsumerStatefulWidget {
   const CercaPage({super.key});
 
@@ -36,6 +46,10 @@ class _CercaPageState extends ConsumerState<CercaPage> {
   /// «Svuota» si vede ancora, a campo vuoto: solo per chi usa un lettore di schermo, finché il cursore non è tornato.
   bool _resta = false;
   Timer? _attesa;
+
+  /// Vero da quando si apre la fotocamera per un codice a barre a quando lo si è letto; e perché non si legge.
+  bool _leggo = false;
+  String? _nonSiLegge;
 
   @override
   void initState() {
@@ -64,6 +78,38 @@ class _CercaPageState extends ConsumerState<CercaPage> {
     _fraPoco(() {
       _fuoco.requestFocus();
       _fraPoco(() => setState(() => _resta = false));
+    });
+  }
+
+  /// Il codice a barre di un prodotto: lo si fotografa, e quello che c'è scritto si cerca. Non aspetta niente prima di aprire la
+  /// fotocamera: iPhone la apre solo dentro il tocco.
+  Future<void> _fotografa() async {
+    final arriva = ref.read(prendiFileProvider)(fotocamera: true);
+    segnaOccupato('codice', true);
+    setState(() {
+      _leggo = true;
+      _nonSiLegge = null;
+    });
+    String? perche;
+    try {
+      final foto = await arriva;
+      if (foto != null && mounted) {
+        final codice = await ref.read(ricercaProvider.notifier).codiceDa(foto.byte);
+        if (mounted) {
+          _testo.text = codice;
+          ref.read(ricercaProvider.notifier).scrivi(codice);
+        }
+      }
+    } on ErroreFile catch (e) {
+      perche = e.messaggio;
+    } catch (e) {
+      perche = fraseErrore(e);
+    }
+    segnaOccupato('codice', false);
+    if (!mounted) return;
+    setState(() {
+      _leggo = false;
+      _nonSiLegge = perche;
     });
   }
 
@@ -133,7 +179,12 @@ class _CercaPageState extends ConsumerState<CercaPage> {
                         ),
                         prefixIconConstraints: const BoxConstraints(),
                         suffixIcon: r.testo.isEmpty && _testo.text.isEmpty && !_resta
-                            ? const SizedBox(width: 14)
+                            ? PulsanteIcona(
+                                Icone.barre,
+                                etichetta: 'Fotografa un codice a barre',
+                                lato: 24,
+                                onTap: _leggo ? null : _fotografa,
+                              )
                             : PulsanteIcona(Icone.chiudi, etichetta: 'Svuota', onTap: _svuota),
                         suffixIconConstraints: const BoxConstraints(),
                       ),
@@ -182,7 +233,9 @@ class _CercaPageState extends ConsumerState<CercaPage> {
               itemBuilder: (context, i) => Colonna(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: _Riga(trovati[i], cercavi: r.corretto ?? r.risposta, oggi: oggi),
+                  child: r.prodotto != null
+                      ? _Prodotto(r.prodotto!, cercavi: r.risposta, oggi: oggi)
+                      : _Riga(trovati[i], cercavi: r.corretto ?? r.risposta, oggi: oggi),
                 ),
               ),
             ),
@@ -208,6 +261,14 @@ class _CercaPageState extends ConsumerState<CercaPage> {
   /// Quanti sono, oppure perché non c'è niente.
   Widget _sopra(Ricerca r) {
     final errore = r.errore;
+    if (_nonSiLegge != null && r.testo.isEmpty) {
+      return Messaggio(
+        titolo: 'Non ho letto il codice',
+        testo: _nonSiLegge!,
+        azione: 'Rifai la foto',
+        onAzione: _leggo ? null : _fotografa,
+      );
+    }
     if (errore != null) {
       return Messaggio(
         titolo: 'Non riesco a cercare',
@@ -222,10 +283,14 @@ class _CercaPageState extends ConsumerState<CercaPage> {
     // «Niente» si dice quando si è sicuri: se si sta ancora scrivendo, tra un attimo può esserci qualcosa
     final cerco = r.testo.isNotEmpty && r.niente && r.cerco;
     final frase = Text(
-      r.testo.isEmpty
-          ? 'Prova con «silicone», «conad» o «29,80»'
+      _leggo
+          ? 'Leggo il codice a barre…'
+          : r.testo.isEmpty
+          ? 'Prova con «silicone», «conad» o «29,80». Se hai in mano il prodotto, fotografa il suo codice a barre.'
           : cerco
           ? 'Cerco…'
+          : r.niente && r.diUnCodice
+          ? 'Nessuno scontrino ha questo codice. Molti negozi non lo stampano: prova con il nome del prodotto.'
           : r.niente
           ? 'Niente con queste parole. Prova con il nome del negozio, o con una parola sola.'
           : r.corretto != null
@@ -235,7 +300,7 @@ class _CercaPageState extends ConsumerState<CercaPage> {
     );
     return Semantics(
       // Una riga nuova ogni volta: in quella che è rimasta vuota Flutter sul web non scrive più, e VoiceOver non la leggerebbe
-      key: ValueKey(cerco),
+      key: ValueKey((cerco, _leggo)),
       container: true,
       liveRegion: true,
       // La risposta arriva quasi sempre subito: «Cerco…» si dice solo se tarda
@@ -329,6 +394,147 @@ class _DaControllare extends StatelessWidget {
   }
 }
 
+/// Il prodotto di cui si è cercato il codice a barre: quanto l'hai pagato, dove, fino a quando lo puoi rendere, e lo scontrino da far
+/// vedere alla cassa.
+class _Prodotto extends ConsumerWidget {
+  const _Prodotto(this.trovato, {required this.cercavi, required this.oggi});
+
+  final Trovato trovato;
+  final String cercavi;
+  final DateTime oggi;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = trovato, pezzi = t.quantita ?? 1000;
+    // La ricerca dice già se si può rendere. Se lo si è reso, e la garanzia, li sa lo scontrino, che arriva un attimo dopo
+    final letto = ref.watch(scontrinoProvider(t.scontrino!)), s = letto.daMostrare;
+    final a = s?.articoli.where((a) => t.righe.contains(a.riga)).firstOrNull;
+    final tutto = a != null && a.resi > 0 && a.restano == 0;
+    final reso = s?.resi.where((r) => r.righe.containsKey(a?.riga)).lastOrNull;
+    final entro = s == null ? t.resoEntro : s.resoEntro, aperto = entro != null && !entro.isBefore(oggi);
+    // Se la sua garanzia si è tenuta vale quella: parte dalla consegna, e può durare più dei due anni di legge
+    final tenuta = ref
+        .watch(garanzieDiProvider((scontrino: t.scontrino, spesa: null)))
+        .where((g) => eDi(g, t.titolo))
+        .firstOrNull;
+    final fine = tenuta?.finoAl ?? (siConsuma.contains(s?.categoria) ? null : s?.legge);
+    final garanzia = fine == null || fine.isBefore(oggi) || tutto ? null : fine;
+    final giorno = giornoEMese(t.data, oggi);
+    void apriLo() => apri(context, id: t.spesa, data: t.data, scontrino: t.scontrino, righe: t.righe, cercavi: cercavi);
+    const filo = SizedBox(height: 1, child: ColoredBox(color: Sistem.bordoForte));
+    return Riquadro(
+      margini: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pezzi == 1000 ? t.titolo : '${t.titolo} (${quantita(pezzi)})',
+                        style: Stile.titolo(17).copyWith(height: 1.3),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        [(t.negozio ?? '').isEmpty ? giorno : '${t.negozio}, $giorno', ?t.progetto].join(' · '),
+                        style: Stile.testo(13, colore: Sistem.medio),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(euro(t.importo), style: Stile.numeri(17, alto: 1.3)),
+              ],
+            ),
+          ),
+          filo,
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (tutto)
+                  Text(
+                    "L'hai già reso${reso == null ? '' : ' ${ilGiornoEMese(reso.data, oggi)}'}",
+                    style: Stile.nome(14),
+                  )
+                else if (aperto)
+                  _fino(entro)
+                else if (garanzia != null)
+                  QuantoResta.finoAl(garanzia, oggi)
+                else if (s != null)
+                  Text(
+                    entro == null
+                        ? 'Nessun limite segnato per il reso'
+                        : 'Il reso era possibile fino ${alGiorno(entro, oggi)}',
+                    style: Stile.nome(14),
+                  )
+                else
+                  Text(
+                    letto.hasError ? 'Fino a quando vale è scritto nello scontrino' : 'Prendo lo scontrino…',
+                    style: Stile.testo(14, colore: Sistem.medio),
+                  ),
+                if (a != null && a.resi > 0 && !tutto)
+                  Text(
+                    'Ne hai già resi ${quantita(a.resi)} di ${quantita(a.quantita)}',
+                    style: Stile.testo(13, colore: Sistem.medio),
+                  ),
+                const SizedBox(height: 14),
+                if (tutto)
+                  Pulsante('Apri lo scontrino', primario: false, onTap: apriLo)
+                else
+                  DuePulsanti(
+                    Pulsante(
+                      'Mostra alla cassa',
+                      stretto: true,
+                      onTap: () => context.push('/scontrino/${t.scontrino}/cassa'),
+                    ),
+                    Pulsante('Apri lo scontrino', stretto: true, primario: false, onTap: apriLo),
+                  ),
+              ],
+            ),
+          ),
+          if (garanzia != null && aperto) ...[
+            filo,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  const Icona(Icone.scudo, lato: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DueRighe(
+                      "Poi c'è la garanzia",
+                      'Solo se ha un difetto, fino ${alDi(garanzia, oggi)}',
+                      colore: Sistem.medio,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _fino(DateTime entro) {
+    final giorni = giorniTra(oggi, entro);
+    final (prima, quando) = staccaGiorno(alGiorno(entro, oggi));
+    return QuantoResta(
+      'Puoi renderlo fino $prima',
+      quando,
+      resta: giorni == 0 ? null : (giorni == 1 ? '1 giorno' : '$giorni giorni'),
+    );
+  }
+}
+
 class _Riga extends StatelessWidget {
   const _Riga(this.trovato, {required this.cercavi, required this.oggi});
 
@@ -361,7 +567,8 @@ class _Riga extends StatelessWidget {
                     [
                       (t.negozio ?? '').isEmpty || t.negozio == t.titolo ? giorno : '${t.negozio}, $giorno',
                       ?t.progetto,
-                      ?t.perche,
+                      // Se il codice è proprio quello cercato non c'è niente da spiegare
+                      if (t.perche != 'Codice ${cercavi.replaceAll(' ', '')}') ?t.perche,
                     ].join(' · '),
                     style: Stile.testo(13, colore: Sistem.tenue),
                   ),

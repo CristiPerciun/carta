@@ -179,15 +179,12 @@ class ScontrinoNotifier extends AsyncNotifier<Scontrino> {
   /// lo scontrino del reso, se lo si è fotografato: il giorno è il suo, e da qui in poi è a posto.
   Future<void> rimborsa(String rimborso, {required Map<int, int> quanti, required int importo, Scontrino? foglio}) =>
       _cambia((api) async {
-        final oggi = ref.read(oggiProvider), comprato = state.value?.data, reso = foglio?.data;
-        // Letto male può venire prima dell'acquisto, o dopo oggi: non è quello, e vale oggi
-        final suo = reso != null && !reso.isAfter(oggi) && (comprato == null || !reso.isBefore(comprato));
         final j = await api.chiama('PUT', '/scontrini/$id/rimborsi/$rimborso', {
           'righe': [
             for (final MapEntry(key: riga, value: quantita) in quanti.entries) {'riga': riga, 'quantita': quantita},
           ],
           'importo': importo,
-          'data': iso(suo ? reso : oggi),
+          'data': _delReso(foglio?.data, state.value?.data),
           'modificata': ref.read(oraProvider)().millisecondsSinceEpoch,
           if (foglio != null) 'da': foglio.id,
         });
@@ -195,9 +192,30 @@ class ScontrinoNotifier extends AsyncNotifier<Scontrino> {
         if (foglio != null && ref.mounted) ref.invalidate(scontrinoProvider(foglio.id));
       });
 
-  /// I pezzi tornano «non resi».
-  Future<void> togliRimborso(String spesa) => _cambia((api) async {
-    await api.chiama('DELETE', '/spese/$spesa');
+  /// Il giorno di un reso: quello che c'è sul suo scontrino, se può essere giusto. Letto male può venire prima dell'acquisto, o dopo
+  /// oggi: allora vale oggi.
+  String _delReso(DateTime? reso, DateTime? comprato) {
+    final oggi = ref.read(oggiProvider);
+    final giusto = reso != null && !reso.isAfter(oggi) && (comprato == null || !reso.isBefore(comprato));
+    return iso(giusto ? reso : oggi);
+  }
+
+  /// Questo è lo scontrino di un reso, e quello che si è reso era una [spesa] scritta a mano: lì nasce il rimborso.
+  Future<void> segnaSuUnaSpesa(String rimborso, SpesaPossibile spesa, int importo) => _cambia((api) async {
+    await api.chiama('PUT', '/scontrini/$id/reso/$rimborso', {
+      'spesa': spesa.id,
+      'importo': importo,
+      'data': _delReso(state.value?.data, spesa.data),
+      'modificata': ref.read(oraProvider)().millisecondsSinceEpoch,
+    });
+    if (ref.mounted) ref.invalidateSelf();
+  });
+
+  /// I pezzi tornano «non resi», e lo scontrino del reso torna ad aspettare.
+  Future<void> togliReso(ResoFatto reso) => _cambia((api) async {
+    for (final spesa in reso.spese) {
+      await api.chiama('DELETE', '/spese/$spesa');
+    }
     _metti(await api.chiama('GET', '/scontrini/$id'));
   });
 }

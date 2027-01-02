@@ -23,6 +23,7 @@ class Scatto {
     this.scelto = 0,
     this.progetto,
     this.alPostoDi,
+    this.originale,
     this.inArrivo = false,
     this.errore,
   });
@@ -39,6 +40,9 @@ class Scatto {
 
   /// L'id di uno scontrino illeggibile che si sta rifacendo.
   final String? alPostoDi;
+
+  /// L'id dello scontrino di cui questo è il reso, se si è partiti da lì.
+  final String? originale;
 
   /// Vero mentre la fotocamera è aperta, o una foto si sta preparando o tagliando.
   final bool inArrivo;
@@ -58,6 +62,7 @@ class Scatto {
     scelto: scelto ?? this.scelto,
     progetto: progetto == null ? this.progetto : progetto(),
     alPostoDi: alPostoDi,
+    originale: originale,
     inArrivo: inArrivo ?? this.inArrivo,
     errore: errore == null ? this.errore : errore(),
   );
@@ -83,9 +88,9 @@ class ScattoNotifier extends Notifier<Scatto> {
   }
 
   /// Da un tocco: apre la fotocamera. Se c'erano foto non salvate si ritrovano quelle.
-  void comincia({String? progetto, String? alPostoDi}) {
+  void comincia({String? progetto, String? alPostoDi, String? originale}) {
     if (state.pezzi.isNotEmpty) return;
-    _ricomincia(Scatto(id: nuovoId(), progetto: progetto, alPostoDi: alPostoDi));
+    _ricomincia(Scatto(id: nuovoId(), progetto: progetto, alPostoDi: alPostoDi, originale: originale));
     prendi(fotocamera: true);
   }
 
@@ -162,7 +167,13 @@ class ScattoNotifier extends Notifier<Scatto> {
     try {
       await ref
           .read(codaFotoProvider.notifier)
-          .aggiungi(s.id, [for (final p in s.pezzi) p.file], progetto: s.progetto, alPostoDi: s.alPostoDi);
+          .aggiungi(
+            s.id,
+            [for (final p in s.pezzi) p.file],
+            progetto: s.progetto,
+            alPostoDi: s.alPostoDi,
+            originale: s.originale,
+          );
     } catch (e) {
       _metti(state.con(errore: () => fraseErrore(e)));
       return false;
@@ -176,10 +187,11 @@ class ScattoNotifier extends Notifier<Scatto> {
 
 final scattoProvider = NotifierProvider<ScattoNotifier, Scatto>(ScattoNotifier.new);
 
-/// Apre la fotocamera, e sotto la pagina dove si vedrà la foto. Da chiamare dentro un tocco.
-void scatta(BuildContext context, {String? progetto, String? alPostoDi}) {
+/// Apre la fotocamera, e sotto la pagina dove si vedrà la foto. Da chiamare dentro un tocco. [originale]: si fotografa il reso di
+/// quello scontrino.
+void scatta(BuildContext context, {String? progetto, String? alPostoDi, String? originale}) {
   final app = ProviderScope.containerOf(context, listen: false);
-  app.read(scattoProvider.notifier).comincia(progetto: progetto, alPostoDi: alPostoDi);
+  app.read(scattoProvider.notifier).comincia(progetto: progetto, alPostoDi: alPostoDi, originale: originale);
   context.push('/scatta');
 }
 

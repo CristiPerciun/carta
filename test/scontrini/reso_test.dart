@@ -2,8 +2,12 @@ import 'package:carta/comune/parti.dart';
 import 'package:carta/mese/mese_page.dart';
 import 'package:carta/scontrini/controlla_page.dart';
 import 'package:carta/scontrini/foto_page.dart';
+import 'package:carta/scontrini/parti_scontrino.dart';
+import 'package:carta/scontrini/scheda_page.dart';
+import 'package:carta/scontrini/scontrino.dart';
 import 'package:carta/scontrini/spesa_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'attrezzi_scontrini.dart';
@@ -18,6 +22,9 @@ Future<Fuori> apre(WidgetTester tester, Json s, {Size grandezza = telefono, Stri
   await f.apre(tester, indirizzo);
   return f;
 }
+
+/// La riga di un reso, nella storia dello scontrino: toccandola lo si vede da vicino.
+final ilReso = find.widgetWithText(RigaIcona, 'Reso il 16 gennaio');
 
 /// Diviso: il profilo e il secchio nel Garage, il resto nel Bagno.
 Json diviso() {
@@ -46,7 +53,7 @@ void main() {
       await tester.drag(find.byType(SpesaPage), const Offset(0, -3000));
       await assesta(tester);
       await foto(tester, 'spesa/02 in fondo $misura');
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Profilo acciaio 2,7 m'));
       await tocca(tester, find.text('Silicone sanitario (2)'));
       expect(find.text('Quanti, di 2'), findsOneWidget);
@@ -57,10 +64,14 @@ void main() {
       await tester.drag(find.byType(SpesaPage), const Offset(0, 3000));
       await assesta(tester);
       await foto(tester, 'spesa/04 reso $misura');
+      expect(find.text('Comprato il 16 gennaio'), findsOneWidget);
+      expect(find.text('2 articoli'), findsOneWidget);
       await tester.drag(find.byType(SpesaPage), const Offset(0, -3000));
       await assesta(tester);
-      expect(find.text('resi 1 di 2'), findsOneWidget);
+      expect(find.text('Silicone sanitario'), findsNWidgets(2), reason: 'uno resta, e uno è tornato indietro');
       await foto(tester, 'spesa/05 reso in fondo $misura');
+      await tocca(tester, ilReso);
+      await foto(tester, 'spesa/15 il reso da vicino $misura');
     });
 
     inOgniMisura('divisa, in detrazione, senza un limite', (tester, misura) async {
@@ -206,6 +217,72 @@ void main() {
     });
   });
 
+  group('E2: il codice a barre in fondo allo scontrino', () {
+    // Com'è davvero: comincia e finisce con una riga nera, e le sue righe sono larghe da una a quattro
+    final moduli =
+        '1010111101${List.generate(18, (i) => const ['100101000', '110100010', '101011000'][i % 3]).join()}1010111101';
+    final barre = {'moduli': moduli, 'testo': '0999 · cassa 5 · n. 412345'};
+
+    inOgniMisura('sta in cima alla scheda, grande', (tester, misura) async {
+      final f = Fuori()..metti(confermato('tecnomat', {'barre': barre}));
+      await f.apre(tester, '$qui/cassa');
+      expect(find.text('Fai leggere questo codice, o detta i numeri.'), findsOneWidget);
+      expect(find.text('0999 · cassa 5 · n. 412345'), findsOneWidget);
+      expect(find.text('0412-0087'), findsOneWidget, reason: 'i numeri restano');
+      await foto(tester, 'spesa/16 codice a barre $misura');
+    });
+
+    testWidgets('ogni riga è larga un numero intero di punti dello schermo: sfumata non si leggerebbe', (tester) async {
+      for (final punti in const [1.0, 2.0, 2.625, 3.0]) {
+        tester.view
+          ..devicePixelRatio = punti
+          ..physicalSize = const Size(390, 844) * punti;
+        addTearDown(tester.view.reset);
+        final chiave = GlobalKey();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RepaintBoundary(
+              key: chiave,
+              child: ColoredBox(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Align(alignment: Alignment.topCenter, child: CodiceABarre(InFondo.daJson(barre))),
+                ),
+              ),
+            ),
+          ),
+        );
+        final neri = await tester.runAsync(() async {
+          final foto = await (chiave.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(
+            pixelRatio: punti,
+          );
+          final byte = (await foto.toByteData())!, riga = (50 * punti).round() * foto.width * 4;
+          // L'ultima colonna può essere a metà, se lo schermo non è largo un numero intero di punti
+          return [for (var x = 0; x < foto.width - 1; x++) byte.getUint8(riga + x * 4)];
+        });
+        // Solo nero e bianco, e le misure sono quelle delle righe per un numero intero
+        expect(neri!.toSet(), {0, 255}, reason: '$punti');
+        List<int> tratti(Iterable<bool> nero) {
+          final lunghi = <int>[];
+          bool? prima;
+          for (final n in nero) {
+            n == prima ? lunghi.last++ : lunghi.add(1);
+            prima = n;
+          }
+          return lunghi;
+        }
+
+        final schermo = tratti(neri.map((v) => v == 0)), carta = tratti(moduli.split('').map((m) => m == '1'));
+        final larga = schermo[1] ~/ carta.first;
+        expect(larga, greaterThanOrEqualTo(1));
+        expect(schermo.sublist(1, schermo.length - 1), [for (final n in carta) n * larga], reason: '$punti');
+        // Intorno resta il bianco che serve a chi legge: almeno dieci righe
+        expect(schermo.first, greaterThanOrEqualTo(10 * larga), reason: '$punti');
+      }
+    });
+  });
+
   testWidgets('E2: pagato in contanti, di un codice di transazione non si parla', (tester) async {
     final s = confermato('tecnomat', {'pagamento': 'contanti'});
     ((s['spese'] as List<dynamic>).single as Json)['pagamento'] = 'contanti';
@@ -288,7 +365,7 @@ void main() {
   group('E3 e E4: «Ho reso qualcosa»', () {
     testWidgets('si scelgono gli articoli e quanti pezzi, e nasce una spesa negativa', (tester) async {
       final f = await apre(tester, confermato());
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       expect(find.text('Che cosa hai reso?'), findsOneWidget);
       expect(tester.widget<Pulsante>(pulsante('Scegli gli articoli')).onTap, isNull);
       await tocca(tester, find.text('Profilo acciaio 2,7 m'));
@@ -302,7 +379,11 @@ void main() {
       expect((rimborso['importo'], rimborso['rimborso_di'], rimborso['progetto']), (-2200, 'spesa-tecnomat', 'bagno'));
 
       expect(find.text('€\u00A062,30'), findsOneWidget);
-      expect(find.text('Era €\u00A084,30, meno i rimborsi'), findsOneWidget);
+      // La storia: comprato e reso, e insieme fanno quello che è costato
+      expect(find.text('84,30'), findsOneWidget);
+      expect(find.text('−22,00'), findsOneWidget);
+      expect(find.text('Ti restano 5 articoli'), findsOneWidget);
+      expect(find.text('Reso il 16 gennaio'), findsNWidgets(2), reason: 'nella storia, e sopra il suo articolo');
       expect(find.text('Resi €\u00A022,00. Bagno scende a €\u00A01.392,60'), findsOneWidget);
       final riga = tester.widget<Text>(find.text('Profilo acciaio 2,7 m'));
       expect(riga.style!.decoration, TextDecoration.lineThrough);
@@ -312,7 +393,7 @@ void main() {
       tester,
     ) async {
       final f = await apre(tester, confermato());
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Profilo acciaio 2,7 m'));
       await tocca(tester, find.text('Ti hanno reso un altro importo?'));
       await tester.enterText(find.byType(TextField), '20');
@@ -331,7 +412,7 @@ void main() {
 
     testWidgets('più di quello che è costata no', (tester) async {
       final f = await apre(tester, confermato());
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Profilo acciaio 2,7 m'));
       await tocca(tester, find.text('Ti hanno reso un altro importo?'));
       await tester.enterText(find.byType(TextField), '100');
@@ -344,7 +425,7 @@ void main() {
     testWidgets('di un articolo diviso tra due progetti nasce un rimborso per spesa', (tester) async {
       final f = await apre(tester, diviso());
       expect(find.text('Garage'), findsNWidgets(2), reason: 'ogni articolo dice dov\'è');
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Profilo acciaio 2,7 m'));
       await tocca(tester, find.text('Crocette 2 mm'));
       await tocca(tester, pulsante('Segna il rimborso di €\u00A025,20'));
@@ -353,16 +434,18 @@ void main() {
           if (s['rimborso_di'] != null) s['progetto']: s['importo'],
       };
       expect(rimborsi, {'bagno': -320, 'garage': -2200});
-      await tester.drag(find.byType(SpesaPage), const Offset(0, -3000));
-      await assesta(tester);
-      expect(find.text('Oggi · Garage'), findsOneWidget);
+      expect(find.text('−25,20'), findsOneWidget, reason: 'i rimborsi sono due, ma il reso è uno');
+      await tocca(tester, ilReso);
+      await tocca(tester, pulsante('Togli il reso'));
+      await tocca(tester, pulsante('Toglilo'));
+      expect(f.server.spese.values.where((s) => s['rimborso_di'] != null), isEmpty);
     });
 
     testWidgets('se il server non risponde la scelta resta, e riprovando il rimborso è sempre lo stesso', (
       tester,
     ) async {
       final f = await apre(tester, confermato());
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Profilo acciaio 2,7 m'));
       f.server.guasto = (500, 'Il Raspberry ha un problema. Riprova tra poco.');
       await tocca(tester, pulsante('Segna il rimborso di €\u00A022,00'));
@@ -376,7 +459,7 @@ void main() {
 
     testWidgets('ci si può ripensare: «Annulla» torna com\'era', (tester) async {
       final f = await apre(tester, confermato());
-      await tocca(tester, pulsante('Ho reso qualcosa'));
+      await rendeAMano(tester);
       await tocca(tester, find.text('Profilo acciaio 2,7 m'));
       await tocca(tester, pulsante('Annulla'));
       expect(find.text('Sei articoli'), findsOneWidget);
@@ -386,6 +469,7 @@ void main() {
     testWidgets('senza articoli si dice solo quanto è tornato indietro', (tester) async {
       final f = await apre(tester, confermato('tecnomat', {'articoli': <Json>[]}));
       await tocca(tester, pulsante('Ho reso qualcosa'));
+      await tocca(tester, pulsante("Non ce l'ho, scrivo l'importo"));
       await tester.enterText(find.byType(TextField), '12,50');
       await tocca(tester, find.text('Fatto'));
       expect(f.server.corpi.last['righe'], isEmpty);
@@ -396,13 +480,13 @@ void main() {
 
   testWidgets('E5: rendendo di nuovo si scelgono solo i pezzi non ancora resi', (tester) async {
     final f = await apre(tester, confermato());
-    await tocca(tester, pulsante('Ho reso qualcosa'));
+    await rendeAMano(tester);
     await tocca(tester, find.text('Silicone sanitario (2)'));
     await tocca(tester, find.bySemanticsLabel(RegExp('Un pezzo in meno')));
     await tocca(tester, find.text('Profilo acciaio 2,7 m'));
     await tocca(tester, pulsante('Segna il rimborso di €\u00A028,45'));
 
-    await tocca(tester, pulsante('Ho reso qualcosa'));
+    await rendeAMano(tester);
     await tocca(tester, find.text('Profilo acciaio 2,7 m'));
     expect(pulsante('Scegli gli articoli'), findsOneWidget, reason: 'è già tornato');
     await tocca(tester, find.text('Silicone sanitario (2)'));
@@ -418,7 +502,7 @@ void main() {
     final f = confermato();
     (f['articoli'] as List<dynamic>).add({...articolo(7, 'Buono sconto', -500), 'spesa': 'spesa-tecnomat'});
     await apre(tester, f);
-    await tocca(tester, pulsante('Ho reso qualcosa'));
+    await rendeAMano(tester);
     await tocca(tester, find.text('Buono sconto'));
     expect(pulsante('Scegli gli articoli'), findsOneWidget);
     expect(tester.widget<Text>(find.text('Buono sconto')).style!.decoration, isNull, reason: 'non è nemmeno già resa');
@@ -426,7 +510,7 @@ void main() {
 
   testWidgets('reso tutto, resta solo la scheda per la cassa', (tester) async {
     await apre(tester, confermato());
-    await tocca(tester, pulsante('Ho reso qualcosa'));
+    await rendeAMano(tester);
     for (final a in [
       'Colla piastrelle C2, 25 kg (2)',
       'Profilo acciaio 2,7 m',
@@ -454,23 +538,57 @@ void main() {
     expect(f.server.scontrini['tecnomat']!['reso_chiuso'], isFalse);
   });
 
-  testWidgets('E7: togliendo un rimborso i pezzi tornano «non resi»', (tester) async {
+  testWidgets('E7: togliendo un reso gli articoli tornano tra quelli che restano', (tester) async {
     final f = await apre(tester, confermato());
-    await tocca(tester, pulsante('Ho reso qualcosa'));
+    await rendeAMano(tester);
     await tocca(tester, find.text('Profilo acciaio 2,7 m'));
     await tocca(tester, pulsante('Segna il rimborso di €\u00A022,00'));
-    await tocca(tester, find.bySemanticsLabel(RegExp('Togli il rimborso di')));
-    expect(find.text('Togli questo rimborso?'), findsOneWidget);
+    await tocca(tester, ilReso);
+    expect(pulsante('Vedi lo scontrino del reso'), findsNothing, reason: 'segnato a mano, non c\'è');
+    await tocca(tester, pulsante('Togli il reso'));
+    expect(find.text('Togli questo reso?'), findsOneWidget);
     await tocca(tester, pulsante('Lascialo'));
     expect(f.server.spese, hasLength(2));
-    await tocca(tester, find.bySemanticsLabel(RegExp('Togli il rimborso di')));
+    await tocca(tester, ilReso);
+    await tocca(tester, pulsante('Togli il reso'));
     await tocca(tester, pulsante('Toglilo'));
     expect(f.server.spese.keys, ['spesa-tecnomat']);
     expect(find.text('€\u00A084,30'), findsOneWidget);
-    expect(find.text('Rimborsi'), findsNothing);
-    await tocca(tester, pulsante('Ho reso qualcosa'));
+    expect(find.text('Comprato il 16 gennaio'), findsNothing, reason: 'senza resi non c\'è niente da raccontare');
+    expect(find.text('Sei articoli'), findsOneWidget);
+    await rendeAMano(tester);
     await tocca(tester, find.text('Profilo acciaio 2,7 m'));
     expect(pulsante('Segna il rimborso di €\u00A022,00'), findsOneWidget);
+  });
+
+  testWidgets('E17: ogni reso ha i suoi articoli, e di uno reso a metà si vede quanto resta', (tester) async {
+    await apre(tester, confermato());
+    for (final (articolo, rimborso) in const [('Profilo acciaio 2,7 m', '22,00'), ('Silicone sanitario (2)', '6,45')]) {
+      await rendeAMano(tester);
+      await tocca(tester, find.text(articolo));
+      if (articolo.startsWith('Silicone')) await tocca(tester, find.bySemanticsLabel(RegExp('Un pezzo in meno')));
+      await tocca(tester, pulsante('Segna il rimborso di €\u00A0$rimborso'));
+    }
+    expect(find.text('€\u00A055,85'), findsOneWidget);
+    expect(ilReso, findsNWidgets(2));
+    expect(find.text('Ti restano 5 articoli'), findsOneWidget, reason: 'anche l\'altro silicone');
+    expect(find.text('Puoi rendere il resto fino al'), findsOneWidget);
+    final stili = [for (final t in tester.widgetList<Text>(find.text('Silicone sanitario'))) t.style!.decoration];
+    expect(stili, [null, TextDecoration.lineThrough]);
+    expect(find.text('6,45'), findsNWidgets(2), reason: 'dei 12,90 metà resta e metà è tornata');
+  });
+
+  testWidgets('E16: fotografando il reso da qui, lo scontrino originale si sa già', (tester) async {
+    final f = await apre(tester, confermato());
+    f.scelte.add(fotoScelta());
+    await tocca(tester, pulsante('Ho reso qualcosa'));
+    await tocca(tester, pulsante('Fotografa lo scontrino del reso'));
+    expect(f.aperte, ['fotocamera'], reason: 'nello stesso tocco, se no iPhone non la apre');
+    expect(indirizzoDi(tester), '/scatta');
+    expect(find.text('Scontrino del reso'), findsOneWidget);
+    expect(find.text('Progetto'), findsNothing, reason: 'è quello dello scontrino originale');
+    await tocca(tester, pulsante('Va bene'));
+    expect(f.server.corpi.first, containsPair('originale', 'tecnomat'));
   });
 
   testWidgets('dalla Spesa si va alla foto, al progetto e a correggere', (tester) async {
@@ -516,7 +634,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
     await apre(tester, confermato());
-    await tocca(tester, pulsante('Ho reso qualcosa'));
+    await rendeAMano(tester);
     await tocca(tester, find.text('Silicone sanitario (2)'));
     await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

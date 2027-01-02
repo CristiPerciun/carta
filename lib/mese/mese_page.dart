@@ -217,7 +217,7 @@ class _TiAspettano extends StatelessWidget {
 String fraseAttesa(Attesa a, DateTime oggi) {
   final data = a.data;
   return switch (a.tipo) {
-    TipoAttesa.scontrino when a.diUnReso => 'Scontrino di un reso, da segnare',
+    TipoAttesa.scontrino when a.diUnReso => _delReso(a, oggi),
     TipoAttesa.scontrino => switch (a.stato) {
       StatoScontrino.daLeggere => 'Foto arrivata, la sto leggendo',
       StatoScontrino.illeggibile => 'Non si legge: rifalla, o compilalo a mano',
@@ -232,13 +232,24 @@ String fraseAttesa(Attesa a, DateTime oggi) {
   };
 }
 
+/// «4 articoli comprati il 10 gennaio», o che cosa manca.
+String _delReso(Attesa a, DateTime oggi) {
+  final quanti = a.articoli ?? 0, che = quanti == 1 ? 'Un articolo' : '$quanti articoli';
+  return switch (a.comprati) {
+    null when quanti == 0 => 'Da collegare al suo scontrino',
+    null => '$che, da collegare al suo scontrino',
+    _ when quanti == 0 => 'Scegli che cosa hai reso',
+    final giorno => '$che ${quanti == 1 ? 'comprato' : 'comprati'} ${ilGiornoEMese(giorno, oggi)}',
+  };
+}
+
 /// Quello che si legge a destra: l'importo se si sa, i giorni che restano per un reso. Null: solo la freccia.
 String? mancano(Attesa a, DateTime oggi) {
   if (a.tipo == TipoAttesa.reso && a.data != null) {
     final giorni = giorniTra(oggi, a.data!);
     return giorni <= 0 ? 'oggi' : (giorni == 1 ? '1 giorno' : '$giorni giorni');
   }
-  return a.importo == null ? null : euro(a.importo!);
+  return a.importo == null ? null : euro(a.diUnReso ? -a.importo! : a.importo!);
 }
 
 // ---------------------------------------------------------------------- le ultime spese

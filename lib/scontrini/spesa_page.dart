@@ -12,7 +12,7 @@ import '../comune/parole.dart';
 import '../comune/parti.dart';
 import '../comune/tema.dart';
 import '../garanzie/frasi.dart';
-import '../garanzie/garanzia.dart';
+import '../garanzie/garanzia.dart' show siConsuma;
 import '../garanzie/garanzie.dart';
 import '../garanzie/resa.dart';
 import '../progetti/pezzi.dart' show nomeDocumento;
@@ -23,13 +23,14 @@ import '../spese/spesa.dart';
 import 'conti.dart';
 import 'parti_scontrino.dart';
 import 'scadenze.dart';
+import 'scatto.dart';
 import 'scontrino.dart';
 import 'scontrino_aperto.dart';
 
-/// Uno scontrino confermato: quanto è costato davvero, fino a quando si può rendere, e che cosa si è già reso.
+/// Uno scontrino confermato: quanto è costato davvero, fino a quando si può rendere, che cosa ne resta e che cosa si è reso.
 ///
-/// Dalla ricerca si apre già sugli articoli che si cercavano, un po' più chiari degli altri. Dallo scontrino di un reso, con quelli
-/// resi già scelti: chiudendosi risponde vero se li si è segnati.
+/// Dalla ricerca si apre già sugli articoli che si cercavano, un po' più chiari degli altri. Dallo scontrino di un reso, per
+/// correggere gli articoli che ci sono scritti: chiudendosi risponde vero se li si è segnati.
 class SpesaPage extends ConsumerStatefulWidget {
   const SpesaPage({super.key, required this.id, this.trovate = const {}, this.cercavi = '', this.reso});
 
@@ -96,6 +97,43 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
     } finally {
       if (mounted) setState(() => _lavoro = false);
     }
+  }
+
+  /// «Ho reso qualcosa»: di solito il negozio dà uno scontrino, e allora basta fotografarlo. L'originale è questo.
+  Future<void> _hoReso(Scontrino s) async {
+    final pagina = context;
+    final aMano = await apriFoglio<bool>(
+      context,
+      titolo: 'Ho reso qualcosa',
+      contenuto: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Fotografa lo scontrino che ti hanno dato: gli articoli li legge da lì.',
+            style: Stile.testo(14, colore: Sistem.medio),
+          ),
+          const SizedBox(height: 16),
+          Pulsante(
+            'Fotografa lo scontrino del reso',
+            icona: Icone.foto,
+            alto: 56,
+            // Nello stesso tocco: se no iPhone non apre la fotocamera
+            onTap: () {
+              Navigator.pop(context);
+              scatta(pagina, originale: s.id);
+            },
+          ),
+          const SizedBox(height: 8),
+          Pulsante(
+            s.articoli.isEmpty ? "Non ce l'ho, scrivo l'importo" : "Non ce l'ho, scelgo gli articoli",
+            primario: false,
+            alto: 56,
+            onTap: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
+    );
+    if (aMano == true && mounted) _comincia(s);
   }
 
   void _comincia(Scontrino s) {
@@ -172,23 +210,10 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
       _resi = importo;
     });
     final dopo = ref.read(scontrinoProvider(_id)).value;
-    if (dopo != null) await chiediSeToglierle(context, ref, _rese(dopo));
+    if (dopo != null) await chiediSeToglierle(context, ref, garanzieRese(ref, dopo));
     if (foglio == null || !mounted || !context.canPop()) return;
     avvisa(messaggero, 'Segnato il reso di ${euro(importo, simbolo: true)}');
     context.pop(true);
-  }
-
-  /// Le garanzie tenute di quello che è tornato tutto indietro.
-  List<Garanzia> _rese(Scontrino s) {
-    final resi = [
-      for (final a in s.articoli)
-        if (a.resi > 0 && a.restano == 0) a.descrizione,
-    ];
-    final tutto = s.netto <= 0 || s.articoli.isNotEmpty && s.articoli.every((a) => a.restano == 0);
-    return [
-      for (final g in ref.read(garanzieDiProvider((scontrino: _id, spesa: null))))
-        if (tutto || resi.any((descrizione) => eDi(g, descrizione))) g,
-    ];
   }
 
   /// Senza articoli non c'è da scegliere: si dice solo quanto è tornato indietro.
@@ -197,18 +222,55 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
     if (importo != null && mounted) await _segna(s, const {}, importo);
   }
 
-  Future<void> _togliRimborso(Spesa r) async {
-    final messaggero = ScaffoldMessenger.of(context), quanto = euro(-r.importo, simbolo: true);
+  /// Un reso da vicino: che cosa è tornato indietro, la foto del suo scontrino, e come disfarlo.
+  Future<void> _apriReso(Scontrino s, ResoFatto reso) async {
+    final oggi = ref.read(oggiProvider), quando = ilGiornoEMese(reso.data, oggi);
+    final togli = await apriFoglio<bool>(
+      context,
+      titolo: 'Reso $quando',
+      contenuto: (sopra) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SuUnaRiga(euro(reso.importo, simbolo: true), stile: Stile.numeri(34, alto: 1.25)),
+          const SizedBox(height: 14),
+          if (reso.righe.isNotEmpty) ...[
+            Scheda(
+              righe: [
+                for (final a in s.articoli)
+                  if (reso.righe[a.riga] case final quanti?) _Articolo(a, quanti: quanti),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          for (final (i, foto) in reso.foto.indexed) ...[
+            Pulsante(
+              i == 0 ? 'Vedi lo scontrino del reso' : 'Vedi il pezzo ${i + 1}',
+              primario: i == 0,
+              onTap: () {
+                Navigator.pop(sopra);
+                context.push('/scontrino/$_id/file/$foto');
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+          Pulsante('Togli il reso', primario: false, onTap: () => Navigator.pop(sopra, true)),
+        ],
+      ),
+    );
+    if (togli != true || !mounted) return;
+    final messaggero = ScaffoldMessenger.of(context), quanto = euro(reso.importo, simbolo: true);
     final si = await chiedi(
       context,
-      domanda: 'Togli questo rimborso?',
-      spiegazione: '$quanto, ${quando(r.data, ref.read(oggiProvider))}. Gli articoli tornano da rendere.',
+      domanda: 'Togli questo reso?',
+      spiegazione:
+          '$quanto, $quando. ${reso.righe.isEmpty ? '' : 'Gli articoli tornano tra quelli che ti restano. '}'
+          '${reso.foto.isEmpty ? '' : 'Il suo scontrino torna in «Ti aspettano».'}',
       si: 'Toglilo',
       no: 'Lascialo',
     );
-    if (!si || !mounted || !await _fai(() => _scontrino.togliRimborso(r.id)) || !mounted) return;
+    if (!si || !mounted || !await _fai(() => _scontrino.togliReso(reso)) || !mounted) return;
     setState(() => _resi = null);
-    avvisa(messaggero, 'Tolto il rimborso di $quanto');
+    avvisa(messaggero, 'Tolto il reso di $quanto');
   }
 
   @override
@@ -252,6 +314,14 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
     // Di quello che si consuma non si tiene la garanzia; se qualcuno l'ha tenuta lo stesso, si vede
     final siGarantisce = tenute.isNotEmpty || !siConsuma.contains(piene.firstOrNull?.categoria ?? s.categoria);
     final primo = s.articoli.where((a) => widget.trovate.contains(a.riga) || a.riga == _primaResa).firstOrNull;
+    final parti = piene.length < 2
+        ? const <String>[]
+        : [for (final x in piene) avvio.progetto(x.progetto)?.nome ?? 'Nessun progetto'];
+    // La foto del reso è con lui, nella storia qui sopra
+    final documenti = [
+      for (final d in s.documenti)
+        if (!s.resi.any((r) => r.foto.contains(d.id))) d,
+    ];
     if (!_alPosto && (widget.reso == null || _proposti)) _vaiAlTrovato();
     return Pagina(
       titolo: s.nome ?? 'Scontrino',
@@ -279,53 +349,22 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
               ),
             _Quanto(s, piene: piene, avvio: avvio, oggi: oggi),
             const SizedBox(height: 14),
+            if (!rendendo && s.resi.isNotEmpty) ...[
+              _Storia(s, oggi: oggi, onReso: _lavoro ? null : (r) => _apriReso(s, r)),
+              const SizedBox(height: 14),
+            ],
             Scadenze(
               s,
               oggi: oggi,
               garanzie: siGarantisce ? tenute : null,
               rendendo: rendendo,
               onCassa: () => context.push('/scontrino/$_id/cassa'),
-              onRendo: _lavoro ? null : () => rendendo ? _annulla() : _comincia(s),
+              onRendo: _lavoro ? null : () => rendendo ? _annulla() : _hoReso(s),
               onRicorda: _lavoro ? null : (si) => _fai(() => _scontrino.chiudiReso(!si)),
             ),
-            if (s.articoli.isNotEmpty) ...[
-              Titoletto(
-                rendendo ? 'Che cosa hai reso?' : quantiArticoli(s.articoli.length),
-                sotto: rendendo && _foglio != null ? _suQuelFoglio(_acquisto(_foglio!)) : null,
-                sopra: 14,
-              ),
-              Scheda(
-                righe: [
-                  for (final a in s.articoli)
-                    _Articolo(
-                      a,
-                      key: a == primo ? _trovato : null,
-                      cercavi: !rendendo && widget.trovate.contains(a.riga) ? widget.cercavi : null,
-                      parte: piene.length > 1
-                          ? avvio.progetto(piene[a.parte].progetto)?.nome ?? 'Nessun progetto'
-                          : null,
-                      rendendo: rendendo,
-                      scelti: _scelti?[a.riga],
-                      onScelti: (quanti) => _scegli(a, quanti),
-                    ),
-                ],
-              ),
-            ],
+            if (s.articoli.isNotEmpty)
+              ...rendendo ? _daScegliere(s, primo, parti) : _gliArticoli(s, primo, parti, oggi),
             if (!rendendo) ...[
-              if (s.rimborsi.isNotEmpty) ...[
-                const Titoletto('Rimborsi', sopra: 14),
-                Scheda(
-                  righe: [
-                    for (final r in s.rimborsi)
-                      _Rimborso(
-                        r,
-                        dove: piene.length > 1 ? avvio.progetto(r.progetto)?.nome : null,
-                        oggi: oggi,
-                        onTogli: _lavoro ? null : () => _togliRimborso(r),
-                      ),
-                  ],
-                ),
-              ],
               if (tenute.isNotEmpty) ...[
                 Titoletto('Garanzie', sopra: 14, azione: 'Aggiungi', onAzione: () => context.push(nuovaGaranzia(_id))),
                 Scheda(
@@ -341,7 +380,7 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
                   ],
                 ),
               ],
-              if (s.foto.isNotEmpty || s.documenti.isNotEmpty || s.detrazione || s.nota.isNotEmpty) ...[
+              if (s.foto.isNotEmpty || documenti.isNotEmpty || s.detrazione || s.nota.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Scheda(
                   righe: [
@@ -359,7 +398,7 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
                         dopo: const Icona(Icone.avanti, lato: 18),
                         onTap: () => context.push('/scontrino/$_id/foto'),
                       ),
-                    for (final d in s.documenti)
+                    for (final d in documenti)
                       RigaIcona(
                         d.pdf ? Icone.documento : Icone.immagine,
                         maiuscola(nomeDocumento(d.genere, s.pagamento ?? Pagamento.carta)),
@@ -375,6 +414,66 @@ class _SpesaPageState extends ConsumerState<SpesaPage> {
         ),
       ),
     );
+  }
+
+  /// Tutti, con la casella per dire quali si sono resi.
+  List<Widget> _daScegliere(Scontrino s, Articolo? primo, List<String> parti) => [
+    Titoletto('Che cosa hai reso?', sotto: _foglio != null ? _suQuelFoglio(_acquisto(_foglio!)) : null, sopra: 14),
+    Scheda(
+      righe: [
+        for (final a in s.articoli)
+          _DaRendere(
+            a,
+            key: a == primo ? _trovato : null,
+            parte: parti.elementAtOrNull(a.parte),
+            scelti: _scelti?[a.riga],
+            onScelti: (quanti) => _scegli(a, quanti),
+          ),
+      ],
+    ),
+  ];
+
+  /// Quelli che restano, e sotto quelli resi, volta per volta. Se di un articolo se n'è reso solo qualcuno, sta da tutte e due le parti.
+  List<Widget> _gliArticoli(Scontrino s, Articolo? primo, List<String> parti, DateTime oggi) {
+    _Articolo riga(Articolo a, {required int quanti, bool reso = false, bool qui = false}) => _Articolo(
+      a,
+      key: qui ? _trovato : null,
+      quanti: quanti,
+      cercavi: widget.trovate.contains(a.riga) ? widget.cercavi : null,
+      parte: parti.elementAtOrNull(a.parte),
+      reso: reso,
+    );
+    final resi = s.resi.where((r) => r.righe.isNotEmpty).toList();
+    if (resi.isEmpty) {
+      return [
+        Titoletto(quantiArticoli(s.articoli.length), sopra: 14),
+        Scheda(
+          righe: [for (final a in s.articoli) riga(a, quanti: a.quantita, qui: a == primo)],
+        ),
+      ];
+    }
+    // Lo sconto su tutto lo scontrino non si rende: resta, ma non si conta
+    final restano = s.articoli.where((a) => a.restano > 0 || a.importo <= 0).toList();
+    final quanti = restano.where((a) => a.importo > 0).length;
+    var visto = restano.contains(primo);
+    return [
+      if (quanti > 0) ...[
+        Titoletto(quanti == 1 ? 'Ti resta un articolo' : 'Ti restano $quanti articoli', sopra: 14),
+        Scheda(
+          righe: [for (final a in restano) riga(a, quanti: a.importo > 0 ? a.restano : a.quantita, qui: a == primo)],
+        ),
+      ],
+      for (final r in resi) ...[
+        Titoletto('${r.righe.length == 1 ? 'Reso' : 'Resi'} ${ilGiornoEMese(r.data, oggi)}', sopra: 14),
+        Scheda(
+          righe: [
+            for (final a in s.articoli)
+              if (r.righe[a.riga] case final quanti?)
+                riga(a, quanti: quanti, reso: true, qui: a == primo && !visto && (visto = true)),
+          ],
+        ),
+      ],
+    ];
   }
 
   /// Da dove vengono gli articoli già scelti, e che cosa di quel foglio qui non si trova.
@@ -490,11 +589,6 @@ class _Quanto extends StatelessWidget {
             ].join(' · '),
             style: Stile.testo(14, colore: Sistem.tenue),
           ),
-          if (s.rimborsi.isNotEmpty)
-            Text(
-              'Era ${euro(s.totale ?? 0, simbolo: true)}, meno i rimborsi',
-              style: Stile.testo(14, colore: Sistem.tenue),
-            ),
           const SizedBox(height: 4),
           Wrap(
             spacing: 8,
@@ -517,27 +611,135 @@ class _Quanto extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------------- la storia
+
+/// Comprato, e reso: insieme fanno quanto è costato davvero. Un reso si tocca per vederlo da vicino.
+class _Storia extends StatelessWidget {
+  const _Storia(this.scontrino, {required this.oggi, required this.onReso});
+
+  final Scontrino scontrino;
+  final DateTime oggi;
+  final ValueChanged<ResoFatto>? onReso;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scontrino;
+    // Gli importi stanno in colonna, anche se solo un reso ha la freccia
+    Widget quanto(int importo, {bool freccia = false}) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(euro(importo), style: Stile.numeri(14)),
+        const SizedBox(width: 12),
+        freccia ? const Icona(Icone.avanti, lato: 18) : const SizedBox(width: 18),
+      ],
+    );
+    return Scheda(
+      righe: [
+        RigaIcona(
+          Icone.scontrino,
+          'Comprato${s.data == null ? '' : ' ${ilGiornoEMese(s.data!, oggi)}'}',
+          dopo: quanto(s.totale ?? 0),
+        ),
+        for (final r in s.resi)
+          RigaIcona(
+            Icone.reso,
+            'Reso ${ilGiornoEMese(r.data, oggi)}',
+            sotto: [
+              if (r.righe.isNotEmpty) r.righe.length == 1 ? '1 articolo' : '${r.righe.length} articoli',
+              if (r.foto.isNotEmpty) 'con la foto',
+            ].join(', ').orNull,
+            dopo: quanto(-r.importo, freccia: true),
+            onTap: onReso == null ? null : () => onReso!(r),
+          ),
+      ],
+    );
+  }
+}
+
+extension on String {
+  String? get orNull => isEmpty ? null : this;
+}
+
 // ---------------------------------------------------------------------- gli articoli
+
+/// Quanto valgono [quanti] pezzi di [a], senza guardare che cosa si è già reso.
+int _valgono(Articolo a, int quanti) => quanti == a.quantita ? a.importo : (a.importo * quanti / a.quantita).round();
 
 class _Articolo extends StatelessWidget {
   const _Articolo(
     this.articolo, {
     super.key,
+    required this.quanti,
     this.cercavi,
-    required this.parte,
-    required this.rendendo,
-    required this.scelti,
-    required this.onScelti,
+    this.parte,
+    this.reso = false,
+    this.prima,
+    this.sotto,
   });
 
   final Articolo articolo;
+
+  /// Di quanti pezzi si parla, in millesimi: possono essere solo quelli che restano, o quelli resi.
+  final int quanti;
 
   /// Le parole con cui lo si cercava, se è lui quello trovato.
   final String? cercavi;
 
   /// Il progetto in cui sta, se lo scontrino è diviso.
   final String? parte;
-  final bool rendendo;
+
+  /// Vero se è tornato indietro: si vede barrato.
+  final bool reso;
+
+  /// Davanti al nome, e sotto: la casella per sceglierlo, e quanti se ne sono già resi.
+  final Widget? prima;
+  final String? sotto;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = articolo, trovato = cercavi != null;
+    final stile = trovato && !reso ? Stile.nome(14) : Stile.testo(14, colore: reso ? Sistem.tenue : Sistem.testo);
+    TextStyle barrato(TextStyle s) =>
+        reso ? s.copyWith(decoration: TextDecoration.lineThrough, decorationColor: Sistem.tenue) : s;
+    final altro = [?parte, ?sotto].join(' · ');
+    return Container(
+      constraints: const BoxConstraints(minHeight: 50),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: trovato ? 9 : 6),
+      color: trovato ? Sistem.riquadro : null,
+      child: Row(
+        children: [
+          if (prima != null) ...[prima!, const SizedBox(width: 12)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  quanti == 1000 ? a.descrizione : '${a.descrizione} (${quantita(quanti)})',
+                  semanticsLabel: reso ? '${a.descrizione}, reso' : null,
+                  style: barrato(stile),
+                ),
+                if (altro.isNotEmpty)
+                  Text(altro, style: Stile.testo(13, colore: trovato ? Sistem.medio : Sistem.tenue)),
+                if (trovato && cercavi!.isNotEmpty)
+                  Text('Cercavi «$cercavi»', style: Stile.testo(13, colore: Sistem.medio)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(euro(_valgono(a, quanti)), style: barrato(Stile.numeri(14, colore: reso ? Sistem.tenue : Sistem.testo))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Un articolo che si può dire di aver reso, tutto o in parte.
+class _DaRendere extends StatelessWidget {
+  const _DaRendere(this.articolo, {super.key, required this.parte, required this.scelti, required this.onScelti});
+
+  final Articolo articolo;
+  final String? parte;
 
   /// Quanti se ne stanno rendendo, o null.
   final int? scelti;
@@ -545,41 +747,16 @@ class _Articolo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = articolo, scelto = scelti != null, reso = a.restano == 0 && a.resi > 0, trovato = cercavi != null;
-    final stile = trovato && !reso ? Stile.nome(14) : Stile.testo(14, colore: reso ? Sistem.tenue : Sistem.testo);
-    TextStyle barrato(TextStyle s) =>
-        reso ? s.copyWith(decoration: TextDecoration.lineThrough, decorationColor: Sistem.tenue) : s;
-    final sotto = [?parte, if (a.resi > 0 && !reso) 'resi ${quantita(a.resi)} di ${quantita(a.quantita)}'].join(' · ');
-    final riga = Container(
-      constraints: const BoxConstraints(minHeight: 50),
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: trovato ? 9 : 6),
-      color: trovato ? Sistem.riquadro : null,
-      child: Row(
-        children: [
-          if (rendendo) ...[Casella(piena: scelto, spenta: a.restano == 0), const SizedBox(width: 12)],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  a.quantita == 1000 ? a.descrizione : '${a.descrizione} (${quantita(a.quantita)})',
-                  semanticsLabel: reso ? '${a.descrizione}, reso' : null,
-                  style: barrato(stile),
-                ),
-                if (sotto.isNotEmpty)
-                  Text(sotto, style: Stile.testo(13, colore: trovato ? Sistem.medio : Sistem.tenue)),
-                if (trovato && cercavi!.isNotEmpty)
-                  Text('Cercavi «$cercavi»', style: Stile.testo(13, colore: Sistem.medio)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(euro(a.importo), style: barrato(Stile.numeri(14, colore: reso ? Sistem.tenue : Sistem.testo))),
-        ],
-      ),
+    final a = articolo, scelto = scelti != null, reso = a.restano == 0 && a.resi > 0;
+    final riga = _Articolo(
+      a,
+      quanti: a.quantita,
+      parte: parte,
+      reso: reso,
+      prima: Casella(piena: scelto, spenta: a.restano == 0),
+      sotto: a.resi > 0 && !reso ? 'resi ${quantita(a.resi)} di ${quantita(a.quantita)}' : null,
     );
-    if (!rendendo || a.restano == 0) return riga;
+    if (a.restano == 0) return riga;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -614,35 +791,4 @@ class _Articolo extends StatelessWidget {
       ],
     );
   }
-}
-
-// ---------------------------------------------------------------------- i rimborsi
-
-class _Rimborso extends StatelessWidget {
-  const _Rimborso(this.spesa, {required this.dove, required this.oggi, required this.onTogli});
-
-  final Spesa spesa;
-  final String? dove;
-  final DateTime oggi;
-  final VoidCallback? onTogli;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 4, 0, 4),
-    child: Row(
-      children: [
-        const Icona(Icone.reso, lato: 18),
-        const SizedBox(width: 12),
-        Expanded(child: DueRighe('Rimborso', [maiuscola(quando(spesa.data, oggi)), ?dove].join(' · '))),
-        const SizedBox(width: 12),
-        Text(euro(spesa.importo), style: Stile.numeri(14)),
-        PulsanteIcona(
-          Icone.cestino,
-          etichetta: 'Togli il rimborso di ${euro(-spesa.importo, simbolo: true)}',
-          lato: 18,
-          onTap: onTogli,
-        ),
-      ],
-    ),
-  );
 }

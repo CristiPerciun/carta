@@ -65,7 +65,7 @@ void main() {
       await AppVera(serverConArticoli().server).apri(tester, '/cerca');
       expect(find.text('Cerca'), findsOneWidget);
       expect(find.text('Negozio, articolo o importo'), findsOneWidget);
-      expect(find.text('Prova con «silicone», «conad» o «29,80»'), findsOneWidget);
+      expect(find.textContaining('Prova con «silicone», «conad» o «29,80».'), findsOneWidget);
       await foto(tester, 'cerca/01 vuota $misura');
     });
 
@@ -272,7 +272,7 @@ void main() {
       final s = serverConArticoli();
       await AppVera(s.server).apri(tester, '/cerca');
       await cerca(tester, 'p');
-      expect(find.text('Prova con «silicone», «conad» o «29,80»'), findsOneWidget);
+      expect(find.textContaining('Prova con «silicone», «conad» o «29,80».'), findsOneWidget);
       for (final pezzo in ['pi', 'pia', 'pias']) {
         await tester.enterText(find.byType(TextField), pezzo);
         await tester.pump(const Duration(milliseconds: 60));
@@ -362,7 +362,7 @@ void main() {
         expect(cursore(tester), isTrue, reason: 'se no la tastiera del telefono si chiuderebbe');
       }
       await assesta(tester);
-      expect(find.text('Prova con «silicone», «conad» o «29,80»'), findsOneWidget);
+      expect(find.textContaining('Prova con «silicone», «conad» o «29,80».'), findsOneWidget);
     });
 
     testWidgets('con un lettore di schermo «Svuota» sparisce solo quando il cursore è tornato', (tester) async {
@@ -444,7 +444,7 @@ void main() {
       await tocca(tester, find.bySemanticsLabel('Svuota'));
       await tester.pump(const Duration(seconds: 3));
       expect(trovati(tester), isEmpty);
-      expect(find.text('Prova con «silicone», «conad» o «29,80»'), findsOneWidget);
+      expect(find.textContaining('Prova con «silicone», «conad» o «29,80».'), findsOneWidget);
     });
 
     testWidgets('«Cerca» della tastiera non chiede due volte la stessa cosa', (tester) async {

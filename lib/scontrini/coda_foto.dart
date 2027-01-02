@@ -29,6 +29,7 @@ class FotoInCoda {
     this.progetto,
     required this.modificato,
     this.alPostoDi,
+    this.originale,
     this.arrivati = const {},
     this.partito = false,
     this.tolto = false,
@@ -43,6 +44,7 @@ class FotoInCoda {
     progetto: j['progetto'] as String?,
     modificato: j['modificato'] as int,
     alPostoDi: j['al_posto_di'] as String?,
+    originale: j['originale'] as String?,
     arrivati: {for (final n in j['arrivati'] as List<dynamic>) n as int},
     partito: j['partito'] as bool,
     tolto: j['tolto'] as bool,
@@ -62,6 +64,9 @@ class FotoInCoda {
 
   /// L'id di uno scontrino illeggibile rifatto con questo: si scarta quando questo è al sicuro, e non prima.
   final String? alPostoDi;
+
+  /// L'id dello scontrino di cui questo è il reso, se si è partiti da lì.
+  final String? originale;
 
   /// I pezzi che il server ha già, contando da uno.
   final Set<int> arrivati;
@@ -94,6 +99,7 @@ class FotoInCoda {
         progetto: progetto,
         modificato: modificato,
         alPostoDi: alPostoDi,
+        originale: originale,
         arrivati: arrivati ?? this.arrivati,
         partito: partito ?? this.partito,
         tolto: tolto ?? this.tolto,
@@ -108,6 +114,7 @@ class FotoInCoda {
     'progetto': progetto,
     'modificato': modificato,
     'al_posto_di': alPostoDi,
+    if (originale != null) 'originale': originale,
     'arrivati': arrivati.toList()..sort(),
     'partito': partito,
     'tolto': tolto,
@@ -231,7 +238,13 @@ class Corriere {
   });
 
   /// Torna quando è al sicuro sul telefono, tutto o niente. Con lo stesso [id] si può riprovare: è sempre lo stesso.
-  Future<void> aggiungi(String id, List<FileScelto> pezzi, {String? progetto, String? alPostoDi}) async {
+  Future<void> aggiungi(
+    String id,
+    List<FileScelto> pezzi, {
+    String? progetto,
+    String? alPostoDi,
+    String? originale,
+  }) async {
     await _inFila(() async {
       final adesso = _ora().millisecondsSinceEpoch;
       final foto = FotoInCoda(
@@ -241,6 +254,7 @@ class Corriere {
         progetto: progetto,
         modificato: adesso,
         alPostoDi: alPostoDi,
+        originale: originale,
       );
       await _deposito.scrivi({
         _chiavi.testa(id): jsonEncode(foto),
@@ -386,6 +400,7 @@ class Corriere {
       final risposta = await _api.chiama('PUT', '/scontrini/$id', {
         'pezzi': foto.pezzi,
         'progetto': foto.progetto,
+        if (foto.originale != null) 'originale': foto.originale,
         'modificato': foto.modificato,
       });
       // Se li ha già tutti la volta scorsa si era persa solo la risposta. Può anche averlo già letto, o confermato
@@ -461,8 +476,13 @@ class CodaFotoNotifier extends Notifier<List<FotoInCoda>> {
   }
 
   /// Mette al sicuro uno scontrino, con i suoi pezzi. Se il telefono non ci riesce lancia, e non resta scritto niente.
-  Future<void> aggiungi(String id, List<FileScelto> pezzi, {String? progetto, String? alPostoDi}) async =>
-      (await _corriere).aggiungi(id, pezzi, progetto: progetto, alPostoDi: alPostoDi);
+  Future<void> aggiungi(
+    String id,
+    List<FileScelto> pezzi, {
+    String? progetto,
+    String? alPostoDi,
+    String? originale,
+  }) async => (await _corriere).aggiungi(id, pezzi, progetto: progetto, alPostoDi: alPostoDi, originale: originale);
 
   Future<void> riprova(String id) async => (await _corriere).riprova(id);
 

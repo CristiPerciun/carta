@@ -244,7 +244,9 @@ void main() {
     });
 
     testWidgets('un articolo si corregge: quantità, prezzo e importo si rincorrono', (tester) async {
-      final f = await apre(tester, tecnomat());
+      final s = tecnomat();
+      ((s['articoli'] as List<dynamic>).first as Json)['codice'] = '8020000000017';
+      final f = await apre(tester, s);
       await tocca(tester, find.text('Colla piastrelle C2, 25 kg'));
       Finder campo(String nome) => find.descendant(
         of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == nome),
@@ -273,8 +275,9 @@ void main() {
         'sconto': 0,
         'importo': 3600,
         'iva': '22',
+        'codice': '8020000000017',
         'parte': 0,
-      });
+      }, reason: 'il codice a barre si tiene, anche se il nome lo si riscrive');
     });
 
     testWidgets('un articolo si toglie, e uno se ne aggiunge, anche uno sconto', (tester) async {

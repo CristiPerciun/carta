@@ -133,6 +133,16 @@ class Ricerca {
 
   bool get niente => (trovati ?? const []).isEmpty && garanzie.isEmpty && daControllare.isEmpty;
 
+  /// Vero se [risposta] è il codice a barre di un prodotto.
+  bool get diUnCodice => RegExp(r'^[\d ]{8,20}$').hasMatch(risposta);
+
+  /// Il solo articolo con quel codice, se ce n'è uno solo ed è di uno scontrino: allora si vede lui, con quello che si può farci.
+  Trovato? get prodotto => switch (trovati) {
+    [final uno] when diUnCodice && uno.articolo && uno.scontrino != null && garanzie.isEmpty && daControllare.isEmpty =>
+      uno,
+    _ => null,
+  };
+
   /// Le stesse risposte, mentre si cerca [testo].
   Ricerca per(String testo) => Ricerca(
     testo: testo,
@@ -191,6 +201,14 @@ class RicercaNotifier extends Notifier<Ricerca> {
     } else {
       _attesa ??= Timer(_pazienza, _cerca);
     }
+  }
+
+  /// Le cifre del codice a barre di un prodotto, dalla sua [foto]: le legge il Raspberry, che la foto non la tiene.
+  Future<String> codiceDa(Uint8List foto) async {
+    final api = ref.read(apiProvider);
+    if (api == null) throw const ErroreRete(TipoErrore.sessione, "L'accesso è scaduto: entra di nuovo.");
+    final j = await api.mandaFile('/cerca/codice', foto, metodo: 'POST');
+    return Rete.capisci(() => j['codice'] as String);
   }
 
   /// Con «cerca» della tastiera, o con «Riprova».
